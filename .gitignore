@@ -1,0 +1,7 @@
+android-remote/.gradle/
+android-remote/build/
+android-remote/app/build/
+android-remote/local.properties
+.idea/
+*.iml
+dist/

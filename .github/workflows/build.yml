@@ -1,0 +1,71 @@
+name: Compilar apps
+
+# Corre sempre que fazes alterações e publica tudo na release "latest":
+#   - pt.cinema.home_*.ipk  → app da TV
+#   - CinemaRemote.apk      → app Android
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "tv-app/config.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tv:
+    name: App da TV (.ipk)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar ferramentas webOS
+        run: npm install -g @webos-tools/cli
+      - name: Empacotar
+        run: ares-package tv-app -o dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tv-ipk
+          path: dist/*.ipk
+
+  android:
+    name: App Android (.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compilar APK
+        working-directory: android-remote
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../CinemaRemote.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: CinemaRemote.apk
+
+  release:
+    name: Publicar downloads
+    needs: [tv, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Atualizar release "latest"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest out/* \
+            --title "Última versão" \
+            --notes "Compilado automaticamente a partir de ${GITHUB_SHA::7}. Descarrega o .apk no telemóvel e o .ipk no computador."

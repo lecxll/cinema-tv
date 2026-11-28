@@ -1,0 +1,28 @@
+name: Renovar Modo Programador da TV
+
+# A LG apaga as apps instaladas pelo Modo Programador quando a sessão expira.
+# Este workflow renova a sessão todos os dias, de graça, usando o "token" da tua TV.
+# Configura o segredo LG_DEVMODE_TOKEN em Settings → Secrets and variables → Actions.
+on:
+  schedule:
+    - cron: "37 4 * * *"   # todos os dias às 04:37 UTC
+  workflow_dispatch:
+
+jobs:
+  renew:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Renovar sessão
+        env:
+          TOKEN: ${{ secrets.LG_DEVMODE_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::Falta o segredo LG_DEVMODE_TOKEN — vê o README."
+            exit 0
+          fi
+          RESP=$(curl -fsS "https://developer.lge.com/secure/ResetDevModeSession.dev?sessionToken=${TOKEN}")
+          echo "Resposta da LG: $RESP"
+          if echo "$RESP" | grep -qi '"result" *: *"fail"'; then
+            echo "::error::A renovação falhou. Abre a app Developer Mode na TV, confirma a sessão e, se preciso, atualiza o token."
+            exit 1
+          fi

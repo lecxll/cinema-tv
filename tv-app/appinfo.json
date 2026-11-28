@@ -1,0 +1,15 @@
+{
+  "id": "pt.cinema.home",
+  "version": "2.0.0",
+  "vendor": "Cinema Home",
+  "type": "web",
+  "main": "index.html",
+  "title": "Cinema",
+  "icon": "assets/icon.png",
+  "largeIcon": "assets/largeIcon.png",
+  "bgColor": "#050505",
+  "iconColor": "#050505",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "transparent": false
+}

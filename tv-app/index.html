@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1920, height=1080">
+  <title>Cinema</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="stage">
+    <div class="bg" id="bg"></div>
+
+    <nav class="rail" id="rail" aria-label="Categorias">
+      <div class="brand"><span class="logo"></span><span>Cinema</span></div>
+      <div id="cats"></div>
+      <div class="rail-hint">↑ ↓ categorias · → atalhos</div>
+    </nav>
+
+    <main class="main">
+      <header class="head">
+        <div>
+          <h1 id="catTitle">&nbsp;</h1>
+          <div class="cat-sub" id="catSub">&nbsp;</div>
+        </div>
+        <div class="clock-block">
+          <div class="clock" id="clock">--:--</div>
+          <div class="date" id="date"></div>
+        </div>
+      </header>
+
+      <div class="grid-viewport" id="viewport">
+        <div class="grid" id="grid"></div>
+      </div>
+
+      <footer class="bar">
+        <div class="now" id="now">&nbsp;</div>
+        <div class="keys">
+          <span><b>OK</b> abrir</span>
+          <span><b>OK 1 s</b> editar</span>
+          <span><b>←</b> menu</span>
+        </div>
+      </footer>
+    </main>
+
+    <!-- Menu de edição -->
+    <div class="overlay" id="editOverlay" hidden>
+      <div class="sheet edit-sheet">
+        <div class="sheet-kicker">EDITAR</div>
+        <div class="sheet-title" id="editTitle"></div>
+        <div class="sheet-sub" id="editSub"></div>
+        <div class="menu" id="editMenu"></div>
+      </div>
+    </div>
+
+    <!-- Painel adicionar -->
+    <div class="overlay" id="addOverlay" hidden>
+      <div class="sheet add-sheet">
+        <div class="sheet-kicker">ADICIONAR A <span id="addCat"></span></div>
+        <div class="tabs" id="addTabs"></div>
+        <div class="add-body" id="addBody"></div>
+        <div class="add-hint" id="addHint"></div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+    <div class="curtain open" id="curtain"></div>
+  </div>
+
+  <script src="js/settings.js"></script>
+  <script src="js/colors.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

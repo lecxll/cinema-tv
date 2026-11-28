@@ -1,0 +1,16 @@
+{
+ "_comment": "Catálogo de sugestões. Acrescenta aqui serviços novos (no GitHub) e eles aparecem em Adicionar → Sugestões na TV. Cada entrada: label, cat (id da categoria), e url e/ou match (nomes da app na TV).",
+ "items": [
+  { "label": "Filmin",           "cat": "streaming", "match": ["filmin"],      "url": "https://www.filmin.pt/" },
+  { "label": "MUBI",             "cat": "streaming", "match": ["mubi"],        "url": "https://mubi.com/" },
+  { "label": "Crunchyroll",      "cat": "streaming", "match": ["crunchyroll"], "url": "https://www.crunchyroll.com/" },
+  { "label": "DAZN",             "cat": "streaming", "match": ["dazn"],        "url": "https://www.dazn.com/" },
+  { "label": "Twitch",           "cat": "gratis",    "match": ["twitch"],      "url": "https://www.twitch.tv/" },
+  { "label": "ARTE",             "cat": "gratis",    "match": ["arte"],        "url": "https://www.arte.tv/" },
+  { "label": "Euronews",         "cat": "gratis",    "match": ["euronews"],    "url": "https://pt.euronews.com/" },
+  { "label": "Canal Parlamento", "cat": "tv",        "match": [],              "url": "https://canal.parlamento.pt/" },
+  { "label": "RTP Desporto",     "cat": "rtp",       "match": [],              "url": "https://www.rtp.pt/play/direto/rtpdesporto1", "sub": "Em direto" },
+  { "label": "TVI Internacional","cat": "sictvi",    "match": [],              "url": "https://tviplayer.iol.pt/direto/tviinternacional", "sub": "Em direto" },
+  { "label": "Antena 1",         "cat": "rtp",       "match": [],              "url": "https://www.rtp.pt/play/direto/antena1", "sub": "Rádio" }
+ ]
+}
