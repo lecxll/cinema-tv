@@ -1,0 +1,377 @@
+{
+ "_comment": "Atalhos de origem do Cinema. Depois da 1.ª utilização, os atalhos passam a ser geridos na própria TV (OK longo = editar) e pela app Cinema Remote. 'appId' = app do webOS; 'match' = nomes para encontrar a app instalada; 'url' = site aberto no browser da TV quando não há app.",
+ "version": 2,
+ "categories": [
+  {
+   "id": "streaming",
+   "title": "Streaming"
+  },
+  {
+   "id": "tv",
+   "title": "TV Portuguesa"
+  },
+  {
+   "id": "rtp",
+   "title": "Diretos RTP"
+  },
+  {
+   "id": "sictvi",
+   "title": "Diretos SIC · TVI"
+  },
+  {
+   "id": "gratis",
+   "title": "Grátis"
+  },
+  {
+   "id": "sistema",
+   "title": "Sistema"
+  }
+ ],
+ "items": [
+  {
+   "id": "netflix",
+   "label": "Netflix",
+   "cat": "streaming",
+   "appId": "netflix",
+   "match": [
+    "netflix"
+   ],
+   "fav": true
+  },
+  {
+   "id": "disney",
+   "label": "Disney+",
+   "cat": "streaming",
+   "appId": "com.disney.disneyplus-prod",
+   "match": [
+    "disney"
+   ],
+   "fav": true
+  },
+  {
+   "id": "hbo-max",
+   "label": "HBO Max",
+   "cat": "streaming",
+   "appId": "com.wbd.stream",
+   "match": [
+    "hbo max",
+    "max"
+   ]
+  },
+  {
+   "id": "prime-video",
+   "label": "Prime Video",
+   "cat": "streaming",
+   "appId": "amazon",
+   "match": [
+    "prime video",
+    "amazon"
+   ]
+  },
+  {
+   "id": "apple-tv",
+   "label": "Apple TV",
+   "cat": "streaming",
+   "appId": "com.apple.appletv",
+   "match": [
+    "apple tv"
+   ]
+  },
+  {
+   "id": "skyshowtime",
+   "label": "SkyShowtime",
+   "cat": "streaming",
+   "match": [
+    "skyshowtime"
+   ]
+  },
+  {
+   "id": "tv-em-direto",
+   "label": "TV em direto",
+   "cat": "tv",
+   "appId": "com.webos.app.livetv",
+   "match": [
+    "live tv",
+    "tv em direto"
+   ],
+   "sub": "Antena · TDT",
+   "fav": true
+  },
+  {
+   "id": "rtp-play",
+   "label": "RTP Play",
+   "cat": "tv",
+   "match": [
+    "rtp play",
+    "rtp"
+   ],
+   "url": "https://www.rtp.pt/play/"
+  },
+  {
+   "id": "opto",
+   "label": "OPTO",
+   "cat": "tv",
+   "match": [
+    "opto",
+    "opto sic"
+   ],
+   "url": "https://opto.sic.pt/",
+   "sub": "SIC"
+  },
+  {
+   "id": "tvi-player",
+   "label": "TVI Player",
+   "cat": "tv",
+   "match": [
+    "tvi player",
+    "tvi"
+   ],
+   "url": "https://tviplayer.iol.pt/"
+  },
+  {
+   "id": "nos-tv",
+   "label": "NOS TV",
+   "cat": "tv",
+   "match": [
+    "nos tv"
+   ],
+   "url": "https://login.nos.pt/",
+   "sub": "Clientes NOS"
+  },
+  {
+   "id": "meo",
+   "label": "MEO",
+   "cat": "tv",
+   "match": [
+    "tv meo",
+    "meo"
+   ],
+   "sub": "Clientes MEO"
+  },
+  {
+   "id": "rtp1",
+   "label": "RTP1",
+   "cat": "rtp",
+   "url": "https://www.rtp.pt/play/direto/rtp1",
+   "sub": "Em direto",
+   "fav": true
+  },
+  {
+   "id": "rtp2",
+   "label": "RTP2",
+   "cat": "rtp",
+   "url": "https://www.rtp.pt/play/direto/rtp2",
+   "sub": "Em direto"
+  },
+  {
+   "id": "rtp-noticias",
+   "label": "RTP Notícias",
+   "cat": "rtp",
+   "url": "https://www.rtp.pt/play/direto/rtpnoticias",
+   "sub": "Em direto"
+  },
+  {
+   "id": "rtp-memoria",
+   "label": "RTP Memória",
+   "cat": "rtp",
+   "url": "https://www.rtp.pt/play/direto/rtpmemoria",
+   "sub": "Clássicos",
+   "fav": true
+  },
+  {
+   "id": "rtp-mundo",
+   "label": "RTP Mundo",
+   "cat": "rtp",
+   "url": "https://www.rtp.pt/play/direto/rtpmundo",
+   "sub": "Em direto"
+  },
+  {
+   "id": "rtp-africa",
+   "label": "RTP África",
+   "cat": "rtp",
+   "url": "https://www.rtp.pt/play/direto/rtpafrica",
+   "sub": "Em direto"
+  },
+  {
+   "id": "rtp-acores",
+   "label": "RTP Açores",
+   "cat": "rtp",
+   "url": "https://www.rtp.pt/play/direto/rtpacores",
+   "sub": "Em direto"
+  },
+  {
+   "id": "rtp-madeira",
+   "label": "RTP Madeira",
+   "cat": "rtp",
+   "url": "https://www.rtp.pt/play/direto/rtpmadeira",
+   "sub": "Em direto"
+  },
+  {
+   "id": "zig-zag",
+   "label": "Zig Zag",
+   "cat": "rtp",
+   "url": "https://www.rtp.pt/play/zigzag/direto/tv",
+   "sub": "Infantil"
+  },
+  {
+   "id": "sic",
+   "label": "SIC",
+   "cat": "sictvi",
+   "url": "https://sic.pt/direto",
+   "sub": "Em direto",
+   "fav": true
+  },
+  {
+   "id": "tvi",
+   "label": "TVI",
+   "cat": "sictvi",
+   "url": "https://tviplayer.iol.pt/direto/tvi",
+   "sub": "Em direto",
+   "fav": true
+  },
+  {
+   "id": "cnn-portugal",
+   "label": "CNN Portugal",
+   "cat": "sictvi",
+   "url": "https://tviplayer.iol.pt/direto/cnn",
+   "sub": "Notícias"
+  },
+  {
+   "id": "tvi-ficcao",
+   "label": "TVI Ficção",
+   "cat": "sictvi",
+   "url": "https://tviplayer.iol.pt/direto/tvificcao",
+   "sub": "Novelas"
+  },
+  {
+   "id": "tvi-reality",
+   "label": "TVI Reality",
+   "cat": "sictvi",
+   "url": "https://tviplayer.iol.pt/direto/tvireality",
+   "sub": "Reality"
+  },
+  {
+   "id": "v",
+   "label": "V+",
+   "cat": "sictvi",
+   "url": "https://tviplayer.iol.pt/direto/vmais",
+   "sub": "Em direto"
+  },
+  {
+   "id": "lg-channels",
+   "label": "LG Channels",
+   "cat": "gratis",
+   "appId": "com.webos.app.lgchannels",
+   "match": [
+    "lg channels"
+   ],
+   "sub": "Canais grátis"
+  },
+  {
+   "id": "rakuten-tv",
+   "label": "Rakuten TV",
+   "cat": "gratis",
+   "match": [
+    "rakuten tv",
+    "rakuten"
+   ],
+   "url": "https://www.rakuten.tv/pt",
+   "sub": "Separador Grátis"
+  },
+  {
+   "id": "plex",
+   "label": "Plex",
+   "cat": "gratis",
+   "match": [
+    "plex"
+   ],
+   "url": "https://watch.plex.tv/pt",
+   "sub": "TV ao vivo"
+  },
+  {
+   "id": "pluto-tv",
+   "label": "Pluto TV",
+   "cat": "gratis",
+   "match": [
+    "pluto tv",
+    "pluto"
+   ],
+   "url": "https://pluto.tv/",
+   "sub": "A confirmar em PT"
+  },
+  {
+   "id": "kanopy",
+   "label": "Kanopy",
+   "cat": "gratis",
+   "match": [
+    "kanopy"
+   ],
+   "url": "https://www.kanopy.com/",
+   "sub": "Requer biblioteca"
+  },
+  {
+   "id": "youtube",
+   "label": "YouTube",
+   "cat": "gratis",
+   "appId": "youtube.leanback.v4",
+   "match": [
+    "youtube"
+   ],
+   "fav": true
+  },
+  {
+   "id": "hdmi-1",
+   "label": "HDMI 1",
+   "cat": "sistema",
+   "appId": "com.webos.app.hdmi1",
+   "sub": "Entrada"
+  },
+  {
+   "id": "hdmi-2",
+   "label": "HDMI 2",
+   "cat": "sistema",
+   "appId": "com.webos.app.hdmi2",
+   "sub": "Entrada"
+  },
+  {
+   "id": "spotify",
+   "label": "Spotify",
+   "cat": "sistema",
+   "appId": "spotify-beehive",
+   "match": [
+    "spotify"
+   ]
+  },
+  {
+   "id": "browser",
+   "label": "Browser",
+   "cat": "sistema",
+   "appId": "com.webos.app.browser",
+   "match": [
+    "web browser",
+    "browser"
+   ]
+  },
+  {
+   "id": "apps",
+   "label": "Apps",
+   "cat": "sistema",
+   "appId": "com.webos.app.discovery",
+   "match": [
+    "lg content store",
+    "apps"
+   ],
+   "sub": "LG Store"
+  },
+  {
+   "id": "definicoes",
+   "label": "Definições",
+   "cat": "sistema",
+   "appId": "com.palm.app.settings",
+   "match": [
+    "settings",
+    "definições"
+   ]
+  }
+ ]
+}

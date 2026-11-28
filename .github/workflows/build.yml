@@ -43,6 +43,8 @@ jobs:
       - name: Compilar APK
         working-directory: android-remote
         run: |
+          # os atalhos do telemóvel são os mesmos da TV
+          cp ../tv-app/config.json app/src/main/assets/config.json
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../CinemaRemote.apk

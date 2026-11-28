@@ -1,13 +1,7 @@
 package pt.cinema.remote
 
 import android.app.Activity
-import android.app.AlertDialog
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -15,16 +9,13 @@ import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.Editable
 import android.text.InputType
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridLayout
@@ -34,50 +25,51 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.Executors
 
+/**
+ * Cinema Remote: um só ecrã com os atalhos da TV (as mesmas categorias e cores)
+ * e, em baixo, o volume e o botão sem som.
+ */
 class MainActivity : Activity(), LgTv.Listener {
 
     private lateinit var tv: LgTv
     private val main = Handler(Looper.getMainLooper())
-    private val io = Executors.newFixedThreadPool(4)
-    private val iconCache = HashMap<String, Bitmap>()
+    private val io = Executors.newFixedThreadPool(3)
 
+    private var lista: Atalhos.Lista? = null
+    private var instaladas: List<LgTv.AppInfo>? = null
+    private var catAtual = "__fav"
+
+    private lateinit var root: FrameLayout
     private lateinit var statusDot: View
     private lateinit var statusText: TextView
+    private lateinit var chips: LinearLayout
+    private lateinit var grid: GridLayout
+    private lateinit var gridScroll: ScrollView
     private lateinit var connectPanel: LinearLayout
     private lateinit var ipField: EditText
-    private lateinit var controls: LinearLayout
-    private lateinit var dpad: DPadView
-    private lateinit var touchpad: TouchpadView
-    private lateinit var modeArrows: TextView
-    private lateinit var modeTouch: TextView
-    private lateinit var volumeText: TextView
-    private lateinit var appsGrid: GridLayout
-    private lateinit var typeField: EditText
-    private var lastTyped = ""
-    private var suppressWatcher = false
+    private lateinit var volText: TextView
+    private lateinit var muteBtn: View
     private var wakingUntil = 0L
-    private lateinit var shortcuts: Shortcuts
-    private lateinit var scUrl: EditText
-    private lateinit var scName: EditText
-    private lateinit var scChips: LinearLayout
-    private lateinit var scSent: LinearLayout
-    private var scCat = "streaming"
+    private var nowAppId: String? = null
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = BG
-        window.navigationBarColor = BG
+        window.statusBarColor = 0xFF0B0D22.toInt()
+        window.navigationBarColor = 0xFF0D0B1E.toInt()
         tv = LgTv(this, this)
-        shortcuts = Shortcuts(this)
         setContentView(buildUi())
         ipField.setText(tv.ip)
-        showControls(false)
+        lista = Atalhos.carregar(this)
+        renderChips(); renderGrid()
+        showConnect(true)
+        io.execute {
+            val nova = Atalhos.atualizar(this)
+            if (nova != null) main.post { lista = nova; renderChips(); renderGrid() }
+        }
     }
 
     override fun onStart() {
@@ -101,426 +93,299 @@ class MainActivity : Activity(), LgTv.Listener {
         return super.onKeyDown(keyCode, event)
     }
 
-    // ---------------- Listener da TV ----------------
+    // ---------------- Ligação à TV ----------------
 
-    override fun onState(state: LgTv.State, message: String) { main.post {
-        statusText.text = message
-        val color = when (state) {
-            LgTv.State.CONNECTED -> 0xFF4CAF50.toInt()
-            LgTv.State.CONNECTING, LgTv.State.PROMPT -> GOLD
-            else -> 0xFF8A3A3A.toInt()
-        }
-        (statusDot.background as GradientDrawable).setColor(color)
-        when (state) {
-            LgTv.State.CONNECTED -> {
-                showControls(true)
-                wakingUntil = 0
-            }
-            LgTv.State.ERROR, LgTv.State.DISCONNECTED -> {
-                if (System.currentTimeMillis() < wakingUntil) {
-                    statusText.text = "A ligar a TV…"
-                    main.postDelayed({ if (tv.state != LgTv.State.CONNECTED) tv.connect(tv.ip) }, 2500)
-                } else if (state == LgTv.State.ERROR) {
-                    showControls(false)
+    override fun onState(state: LgTv.State, message: String) {
+        main.post {
+            statusText.text = message
+            (statusDot.background as GradientDrawable).setColor(
+                when (state) {
+                    LgTv.State.CONNECTED -> 0xFF4ADE80.toInt()
+                    LgTv.State.CONNECTING, LgTv.State.PROMPT -> 0xFFFFC46B.toInt()
+                    else -> 0xFFE05A5A.toInt()
                 }
+            )
+            when (state) {
+                LgTv.State.CONNECTED -> { showConnect(false); wakingUntil = 0; refreshNow() }
+                LgTv.State.ERROR, LgTv.State.DISCONNECTED -> {
+                    if (System.currentTimeMillis() < wakingUntil) {
+                        statusText.text = "A ligar a TV…"
+                        main.postDelayed({ if (tv.state != LgTv.State.CONNECTED) tv.connect(tv.ip) }, 2500)
+                    } else if (state == LgTv.State.ERROR) showConnect(true)
+                }
+                else -> {}
             }
-            else -> {}
         }
-    } }
+    }
 
-    override fun onApps(apps: List<LgTv.AppInfo>) { main.post { renderApps(apps) } }
+    override fun onApps(apps: List<LgTv.AppInfo>) {
+        main.post { instaladas = apps; renderGrid(); refreshNow() }
+    }
 
     override fun onVolume(volume: Int, muted: Boolean) {
-        main.post { volumeText.text = if (muted) "Sem som" else "Volume $volume" }
+        main.post {
+            volText.text = if (muted) "SEM SOM" else "$volume"
+            muteBtn.alpha = if (muted) 1f else 0.85f
+        }
     }
 
     override fun onMac(mac: String) {}
 
+    private fun refreshNow() {
+        tv.foregroundApp { id ->
+            main.post {
+                nowAppId = id
+                if (tv.state == LgTv.State.CONNECTED) {
+                    val nome = instaladas?.firstOrNull { it.id == id }?.title
+                    statusText.text = if (nome != null) "Ligado · a ver $nome" else "Ligado à TV"
+                }
+            }
+        }
+    }
+
     // ---------------- Interface ----------------
 
     private fun buildUi(): View {
-        val scroll = ScrollView(this).apply { setBackgroundColor(BG); isFillViewport = true }
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(28), dp(20), dp(40))
-        }
-        scroll.addView(root)
+        root = FrameLayout(this)
+        root.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF0B0D22.toInt(), 0xFF0D0B1E.toInt(), 0xFF140A18.toInt()))
+        // brilhos de cor complementar nos cantos
+        root.addView(glow(Atalhos.hsl(0, 70, 30), Gravity.TOP or Gravity.END))
+        root.addView(glow(Atalhos.hsl(180, 70, 22), Gravity.BOTTOM or Gravity.START))
+
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
         // Cabeçalho
-        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        val brandCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brandCol.addView(text("CINEMA", 20f, TEXT).apply { letterSpacing = 0.45f; typeface = Typeface.create("sans-serif-light", Typeface.NORMAL) })
-        val statusRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, 0) }
-        statusDot = View(this).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF8A3A3A.toInt()) }
-        }
-        statusRow.addView(statusDot, LinearLayout.LayoutParams(dp(8), dp(8)))
-        statusText = text("Desligado", 13f, MUTED).apply { setPadding(dp(8), 0, 0, 0) }
-        statusRow.addView(statusText)
-        statusRow.setOnClickListener { showControls(controls.visibility != View.VISIBLE) }
-        brandCol.addView(statusRow)
-        header.addView(brandCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(roundButton("⏻", 56, GOLD) { power() })
-        root.addView(header)
+        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(26), dp(20), 0) }
+        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        titles.addView(text("Cinema", 22f, Color.WHITE).apply { typeface = Typeface.DEFAULT_BOLD })
+        val st = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(4), 0, 0) }
+        statusDot = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFFE05A5A.toInt()) } }
+        st.addView(statusDot, LinearLayout.LayoutParams(dp(8), dp(8)))
+        statusText = text("Desligado", 12f, 0xBFF3F4F8.toInt()).apply { setPadding(dp(7), 0, 0, 0) }
+        st.addView(statusText)
+        st.setOnClickListener { showConnect(connectPanel.visibility != View.VISIBLE) }
+        titles.addView(st)
+        header.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(powerButton())
+        col.addView(header)
 
-        // Painel de ligação
-        connectPanel = card().apply { orientation = LinearLayout.VERTICAL }
-        connectPanel.addView(text("Ligar à TV", 16f, TEXT))
-        connectPanel.addView(text("O telemóvel e a TV têm de estar na mesma rede. Na primeira vez, aceita o pedido que aparece na TV.", 13f, MUTED).apply { setPadding(0, dp(6), 0, dp(12)) })
+        // Categorias (mais espaço por cima e por baixo)
+        val chipScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipToPadding = false; setPadding(dp(20), 0, dp(20), 0) }
+        chips = LinearLayout(this)
+        chipScroll.addView(chips)
+        col.addView(chipScroll, lp(top = 30))
+
+        // Atalhos
+        gridScroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; clipToPadding = false; setPadding(dp(20), 0, dp(20), dp(120)) }
+        grid = GridLayout(this).apply { columnCount = 2 }
+        gridScroll.addView(grid)
+        val body = FrameLayout(this)
+        body.addView(gridScroll)
+        connectPanel = buildConnect()
+        body.addView(connectPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(dp(20), 0, dp(20), 0) })
+        col.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(42) })
+
+        // Barra do som (fixa em baixo)
+        root.addView(buildDock(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply { setMargins(dp(12), 0, dp(12), dp(14)) })
+        return root
+    }
+
+    private fun glow(color: Int, gravity: Int): View = View(this).apply {
+        background = GradientDrawable().apply {
+            gradientType = GradientDrawable.RADIAL_GRADIENT
+            gradientRadius = dp(260).toFloat()
+            colors = intArrayOf((color and 0x00FFFFFF) or (0xB0 shl 24), Color.TRANSPARENT)
+        }
+        layoutParams = FrameLayout.LayoutParams(dp(420), dp(420), gravity).apply {
+            if (gravity and Gravity.END == Gravity.END) setMargins(0, -dp(180), -dp(180), 0) else setMargins(-dp(180), 0, 0, -dp(180))
+        }
+    }
+
+    private fun powerButton(): View = ImageView(this).apply {
+        setImageDrawable(PowerIcon(dp(2).toFloat()))
+        scaleType = ImageView.ScaleType.CENTER
+        background = RippleDrawable(ColorStateList.valueOf(0x55FFFFFF),
+            GradientDrawable(GradientDrawable.Orientation.TL_BR, Atalhos.gradiente(0)).apply { shape = GradientDrawable.OVAL }, null)
+        contentDescription = "Ligar ou desligar a TV"
+        layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        setOnClickListener { haptic(it); power() }
+    }
+
+    private fun buildDock(): View {
+        val dock = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = rounded(0xEB141228.toInt(), 26, 1, 0x1FFFFFFF)
+            elevation = dp(8).toFloat()
+        }
+        // −  ·  sem som (pequeno, ao meio)  ·  +
+        dock.addView(volKey("−", "VOL", "Baixar volume") { tv.volumeDown() }, LinearLayout.LayoutParams(0, dp(72), 1f))
+        muteBtn = ImageView(this).apply {
+            setImageDrawable(MuteIcon(dp(2).toFloat()))
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = "Cortar o som"
+            background = RippleDrawable(ColorStateList.valueOf(0x55FFFFFF),
+                GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Atalhos.hsl(30, 90, 55), Atalhos.hsl(55, 90, 35))).apply { cornerRadius = dp(16).toFloat() }, null)
+            setOnClickListener { haptic(it); tv.toggleMute() }
+        }
+        dock.addView(muteBtn, LinearLayout.LayoutParams(dp(52), dp(52)).apply { setMargins(dp(8), 0, dp(8), 0) })
+        val plus = volKey("+", "", "Subir volume") { tv.volumeUp() }
+        volText = plus.getChildAt(1) as TextView
+        dock.addView(plus, LinearLayout.LayoutParams(0, dp(72), 1f))
+        return dock
+    }
+
+    /** Botão de volume: símbolo grande e legenda pequena; repete enquanto estiver premido. */
+    private fun volKey(symbol: String, caption: String, desc: String, action: () -> Unit): LinearLayout {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            contentDescription = desc
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Atalhos.hsl(210, 80, 46), Atalhos.hsl(235, 75, 30))).apply { cornerRadius = dp(20).toFloat() }
+        }
+        box.addView(text(symbol, 30f, Color.WHITE).apply { gravity = Gravity.CENTER; includeFontPadding = false })
+        box.addView(text(caption, 11f, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.CENTER; letterSpacing = 0.15f })
+        val repeater = object : Runnable { override fun run() { action(); main.postDelayed(this, 160) } }
+        box.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { v.alpha = 0.6f; haptic(v); action(); main.postDelayed(repeater, 450) }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { v.alpha = 1f; main.removeCallbacks(repeater) }
+            }
+            true
+        }
+        return box
+    }
+
+    private fun buildConnect(): LinearLayout {
+        val c = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = rounded(0xF2181530.toInt(), 22, 1, 0x26FFFFFF)
+            elevation = dp(6).toFloat()
+        }
+        c.addView(text("Ligar à TV", 17f, Color.WHITE).apply { typeface = Typeface.DEFAULT_BOLD })
+        c.addView(text("O telemóvel e a TV têm de estar na mesma rede. Na primeira vez, aceita o pedido que aparece na TV.", 13f, 0xB3F3F4F8.toInt()).apply { setPadding(0, dp(6), 0, dp(12)) })
         ipField = EditText(this).apply {
             hint = "Endereço IP da TV (ex.: 192.168.1.50)"
-            setHintTextColor(0x66F2EFE9)
-            setTextColor(TEXT)
+            setHintTextColor(0x66F3F4F8)
+            setTextColor(Color.WHITE)
             inputType = InputType.TYPE_CLASS_PHONE
-            background = rounded(SURFACE_2, 12, 1, LINE)
+            background = rounded(0x55000000, 14, 1, 0x33FFFFFF)
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
-        connectPanel.addView(ipField)
-        val cRow = LinearLayout(this).apply { setPadding(0, dp(12), 0, 0) }
-        cRow.addView(pill("Procurar TV") { discover() }, weight())
-        cRow.addView(space(10))
-        cRow.addView(pill("Ligar", accent = true) { tv.connect(ipField.text.toString()) }, weight())
-        connectPanel.addView(cRow)
-        root.addView(connectPanel, topMargin(20))
-
-        // Controlos
-        controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(controls)
-
-        // Seletor setas / touchpad
-        val modeRow = LinearLayout(this).apply { background = rounded(SURFACE, 30, 1, LINE); setPadding(dp(4), dp(4), dp(4), dp(4)) }
-        modeArrows = segment("Setas") { setMode(false) }
-        modeTouch = segment("Touchpad") { setMode(true) }
-        modeRow.addView(modeArrows, weight())
-        modeRow.addView(modeTouch, weight())
-        controls.addView(modeRow, topMargin(22))
-
-        val padHolder = FrameLayout(this)
-        dpad = DPadView(this) { tv.button(it) }
-        touchpad = TouchpadView(this, { x, y -> tv.move(x, y) }, { tv.click() }, { tv.scroll(it) })
-        padHolder.addView(dpad)
-        padHolder.addView(touchpad)
-        controls.addView(padHolder, topMargin(18))
-        setMode(false)
-
-        // Navegação
-        controls.addView(buttonRow(
-            "↩  Voltar" to { tv.button("BACK") },
-            "⌂  Início" to { tv.button("HOME") },
-            "★  Cinema" to { tv.launch("pt.cinema.home") },
-        ), topMargin(18))
-        controls.addView(buttonRow(
-            "⚙  Definições" to { tv.button("MENU") },
-            "ⓘ  Info" to { tv.button("INFO") },
-            "✕  Sair" to { tv.button("EXIT") },
-        ), topMargin(10))
-
-        // Volume e canais
-        val volCard = card().apply { orientation = LinearLayout.VERTICAL }
-        volumeText = text("Volume —", 13f, MUTED).apply { letterSpacing = 0.1f }
-        volCard.addView(volumeText)
-        val volRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, 0) }
-        volRow.addView(repeatButton("－") { tv.volumeDown() }, weight())
-        volRow.addView(space(8))
-        volRow.addView(pill("🔇") { tv.toggleMute() }, weight())
-        volRow.addView(space(8))
-        volRow.addView(repeatButton("＋") { tv.volumeUp() }, weight())
-        volRow.addView(space(18))
-        volRow.addView(pill("CH ▼") { tv.channelDown() }, weight())
-        volRow.addView(space(8))
-        volRow.addView(pill("CH ▲") { tv.channelUp() }, weight())
-        volCard.addView(volRow)
-        controls.addView(volCard, topMargin(18))
-
-        // Multimédia
-        controls.addView(buttonRow(
-            "⏪" to { tv.button("REWIND") },
-            "▶" to { tv.button("PLAY") },
-            "⏸" to { tv.button("PAUSE") },
-            "⏩" to { tv.button("FASTFORWARD") },
-        ), topMargin(10))
-
-        // Teclas coloridas
-        val colors = LinearLayout(this)
-        listOf("RED" to 0xFFC0392B.toInt(), "GREEN" to 0xFF2E8B57.toInt(), "YELLOW" to 0xFFD4A017.toInt(), "BLUE" to 0xFF2F5FD0.toInt())
-            .forEachIndexed { i, (name, color) ->
-                if (i > 0) colors.addView(space(8))
-                val b = View(this).apply {
-                    background = RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), rounded(color, 10, 0, 0), null)
-                    setOnClickListener { haptic(it); tv.button(name) }
-                }
-                colors.addView(b, LinearLayout.LayoutParams(0, dp(14), 1f))
-            }
-        controls.addView(colors, topMargin(14))
-
-        // Escrever na TV
-        val typeCard = card().apply { orientation = LinearLayout.VERTICAL }
-        typeCard.addView(text("Escrever na TV", 13f, MUTED).apply { letterSpacing = 0.1f })
-        typeField = EditText(this).apply {
-            hint = "Abre uma pesquisa na TV e escreve aqui"
-            setHintTextColor(0x66F2EFE9)
-            setTextColor(TEXT)
-            background = rounded(SURFACE_2, 12, 1, LINE)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            imeOptions = EditorInfo.IME_ACTION_SEARCH
-            inputType = InputType.TYPE_CLASS_TEXT
-            setOnEditorActionListener { _, _, _ ->
-                tv.sendEnter()
-                suppressWatcher = true
-                setText("")
-                suppressWatcher = false
-                lastTyped = ""
-                true
-            }
-        }
-        typeField.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                if (suppressWatcher) return
-                val now = s?.toString() ?: ""
-                val common = now.commonPrefixWith(lastTyped).length
-                val toDelete = lastTyped.length - common
-                if (toDelete > 0) tv.deleteChars(toDelete)
-                val toAdd = now.substring(common)
-                if (toAdd.isNotEmpty()) tv.insertText(toAdd)
-                lastTyped = now
-            }
-        })
-        typeCard.addView(typeField, topMargin(10))
-        controls.addView(typeCard, topMargin(18))
-
-        // Atalhos do Cinema (adicionar sites/apps à interface da TV)
-        controls.addView(buildShortcutsCard(), topMargin(18))
-
-        // Apps
-        val appsHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        appsHeader.addView(text("APPS DA TV", 13f, MUTED).apply { letterSpacing = 0.3f }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        appsHeader.addView(text("Mantém premido: pôr no Cinema", 11f, 0x59F2EFE9))
-        controls.addView(appsHeader, topMargin(26))
-        appsGrid = GridLayout(this).apply { columnCount = 4 }
-        controls.addView(appsGrid, topMargin(12))
-
-        return scroll
+        c.addView(ipField)
+        val row = LinearLayout(this).apply { setPadding(0, dp(12), 0, 0) }
+        row.addView(pill("Procurar TV", false) { discover() }, LinearLayout.LayoutParams(0, dp(50), 1f))
+        row.addView(View(this), LinearLayout.LayoutParams(dp(10), 1))
+        row.addView(pill("Ligar", true) { tv.connect(ipField.text.toString()) }, LinearLayout.LayoutParams(0, dp(50), 1f))
+        c.addView(row)
+        return c
     }
 
-    private fun showControls(connected: Boolean) {
-        controls.visibility = if (connected) View.VISIBLE else View.GONE
-        connectPanel.visibility = if (connected) View.GONE else View.VISIBLE
+    private fun showConnect(show: Boolean) {
+        connectPanel.visibility = if (show) View.VISIBLE else View.GONE
+        gridScroll.alpha = if (show) 0.25f else 1f
     }
 
-    private fun setMode(touch: Boolean) {
-        dpad.visibility = if (touch) View.GONE else View.VISIBLE
-        touchpad.visibility = if (touch) View.VISIBLE else View.GONE
-        styleSegment(modeArrows, !touch)
-        styleSegment(modeTouch, touch)
-    }
-
-    private fun renderApps(apps: List<LgTv.AppInfo>) {
-        appsGrid.removeAllViews()
-        val cellW = (resources.displayMetrics.widthPixels - dp(40)) / 4
-        for (app in apps) {
-            val cell = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(dp(4), dp(8), dp(4), dp(8))
-                background = RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), null, rounded(Color.WHITE, 14, 0, 0))
-                setOnClickListener { haptic(it); tv.launch(app.id) }
-                setOnLongClickListener { appMenu(app); true }
-            }
-            val icon = ImageView(this).apply {
-                background = rounded(SURFACE_2, 14, 1, LINE)
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                clipToOutline = true
-            }
-            val letter = text(app.title.take(1).uppercase(), 20f, GOLD).apply { gravity = Gravity.CENTER }
-            val iconBox = FrameLayout(this)
-            iconBox.addView(icon, FrameLayout.LayoutParams(dp(56), dp(56)))
-            iconBox.addView(letter, FrameLayout.LayoutParams(dp(56), dp(56)))
-            cell.addView(iconBox, LinearLayout.LayoutParams(dp(56), dp(56)))
-            cell.addView(text(app.title, 11f, TEXT).apply {
-                maxLines = 1; gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0)
-                ellipsize = android.text.TextUtils.TruncateAt.END
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            appsGrid.addView(cell, GridLayout.LayoutParams().apply { width = cellW })
-            app.icon?.let { loadIcon(it, icon, letter) }
-        }
-    }
-
-    private fun loadIcon(url: String, into: ImageView, letter: TextView) {
-        iconCache[url]?.let { into.setImageBitmap(it); letter.visibility = View.GONE; return }
-        io.execute {
-            try {
-                val conn = URL(url).openConnection() as HttpURLConnection
-                conn.connectTimeout = 3000
-                conn.readTimeout = 4000
-                val bmp = conn.inputStream.use { BitmapFactory.decodeStream(it) }
-                if (bmp != null) main.post {
-                    iconCache[url] = bmp
-                    into.setImageBitmap(bmp)
-                    letter.visibility = View.GONE
-                }
-            } catch (_: Exception) {
-            }
-        }
-    }
-
-    // ---------------- Atalhos do Cinema ----------------
-
-    private fun buildShortcutsCard(): View {
-        val card = card().apply { orientation = LinearLayout.VERTICAL }
-        card.addView(text("ATALHOS DO CINEMA", 13f, MUTED).apply { letterSpacing = 0.1f })
-        card.addView(text("Cola o endereço de um site novo e ele aparece na TV, na categoria escolhida.", 12f, MUTED).apply { setPadding(0, dp(4), 0, dp(10)) })
-        scUrl = field("Endereço (ex.: filmin.pt)", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
-        scName = field("Nome no cartão (opcional)", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS)
-        scUrl.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                val u = Shortcuts.normalizeUrl(s?.toString() ?: "")
-                scName.hint = if (u != null) "Nome: " + Shortcuts.suggestName(u) else "Nome no cartão (opcional)"
-            }
-        })
-        card.addView(scUrl)
-        card.addView(scName, topMargin(8))
-        card.addView(text("Categoria", 12f, MUTED).apply { setPadding(0, dp(12), 0, dp(6)) })
-        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
-        scChips = LinearLayout(this)
-        scroll.addView(scChips)
-        card.addView(scroll)
-        renderChips()
-        card.addView(pill("Enviar para a TV", accent = true) { sendUrlShortcut() }, topMargin(14))
-        scSent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        card.addView(scSent, topMargin(10))
-        renderSent()
-        return card
-    }
-
-    private fun field(hintText: String, type: Int) = EditText(this).apply {
-        hint = hintText
-        setHintTextColor(0x66F2EFE9)
-        setTextColor(TEXT)
-        inputType = type
-        background = rounded(SURFACE_2, 12, 1, LINE)
-        setPadding(dp(14), dp(12), dp(14), dp(12))
+    private fun categoriasVisiveis(): List<Atalhos.Categoria> {
+        val l = lista ?: return emptyList()
+        return listOf(Atalhos.Categoria("__fav", "★ Favoritos")) + l.categorias
     }
 
     private fun renderChips() {
-        scChips.removeAllViews()
-        shortcuts.categories.forEachIndexed { i, (id, title) ->
-            if (i > 0) scChips.addView(space(8))
-            val on = id == scCat
-            scChips.addView(TextView(this).apply {
-                text = title
-                textSize = 13f
-                setTextColor(if (on) Color.BLACK else TEXT)
-                background = if (on) rounded(GOLD, 18, 0, 0) else rounded(SURFACE_2, 18, 1, LINE)
-                setPadding(dp(14), dp(8), dp(14), dp(8))
-                setOnClickListener { haptic(it); scCat = id; renderChips() }
-            })
-        }
-        scChips.addView(space(8))
-        val custom = shortcuts.categories.none { it.first == scCat }
-        scChips.addView(TextView(this).apply {
-            text = if (custom) scCat else "+ Nova"
-            textSize = 13f
-            setTextColor(if (custom) Color.BLACK else MUTED)
-            background = if (custom) rounded(GOLD, 18, 0, 0) else rounded(SURFACE_2, 18, 1, LINE)
-            setPadding(dp(14), dp(8), dp(14), dp(8))
-            setOnClickListener { askNewCategory { scCat = it; renderChips() } }
-        })
-    }
-
-    private fun askNewCategory(done: (String) -> Unit) {
-        val input = EditText(this).apply { hint = "Nome da categoria"; setPadding(dp(20), dp(16), dp(20), dp(16)) }
-        AlertDialog.Builder(this)
-            .setTitle("Nova categoria")
-            .setView(input)
-            .setPositiveButton("OK") { _, _ -> val t = input.text.toString().trim(); if (t.isNotEmpty()) done(t) }
-            .setNegativeButton("Cancelar", null)
-            .show()
-    }
-
-    private fun renderSent() {
-        scSent.removeAllViews()
-        val list = shortcuts.all()
-        if (list.isEmpty()) return
-        scSent.addView(text("Enviados deste telemóvel", 12f, MUTED).apply { setPadding(0, dp(4), 0, dp(6)) })
-        list.forEach { s ->
-            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6), 0, dp(6)) }
-            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            col.addView(text(s.label, 15f, TEXT))
-            col.addView(text((shortcuts.categories.firstOrNull { it.first == s.cat }?.second ?: s.cat) + " · " + (s.url ?: s.appId ?: ""), 11f, MUTED).apply { maxLines = 1 })
-            row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(TextView(this).apply {
-                text = "Remover"
-                textSize = 13f
-                setTextColor(0xFFFFB0B0.toInt())
-                setPadding(dp(12), dp(8), dp(12), dp(8))
-                setOnClickListener {
-                    haptic(it)
-                    sendOps(shortcuts.remove(s.remoteId), "${s.label} removido da TV")
-                    renderSent()
+        chips.removeAllViews()
+        categoriasVisiveis().forEachIndexed { i, c ->
+            if (i > 0) chips.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
+            val on = c.id == catAtual
+            val h = Atalhos.catHue(i)
+            val chip = TextView(this).apply {
+                text = c.titulo
+                textSize = 14f
+                setPadding(dp(16), dp(10), dp(16), dp(10))
+                if (on) {
+                    setTextColor(Atalhos.tinta(h))
+                    typeface = Typeface.DEFAULT_BOLD
+                    background = GradientDrawable(GradientDrawable.Orientation.TL_BR, Atalhos.gradiente(h)).apply { cornerRadius = dp(20).toFloat() }
+                } else {
+                    setTextColor(Color.WHITE)
+                    background = rounded(0x12FFFFFF, 20, 1, 0x1FFFFFFF)
+                    setCompoundDrawablesRelativeWithIntrinsicBounds(Dot(Atalhos.hsl(h, 85, 55), dp(8)), null, null, null)
+                    compoundDrawablePadding = dp(8)
                 }
-            })
-            scSent.addView(row)
+                setOnClickListener { haptic(it); catAtual = c.id; renderChips(); renderGrid(); gridScroll.scrollTo(0, 0) }
+            }
+            chips.addView(chip)
         }
     }
 
-    private fun sendUrlShortcut() {
-        val url = Shortcuts.normalizeUrl(scUrl.text.toString())
-        if (url == null) { Toast.makeText(this, "Endereço inválido", Toast.LENGTH_SHORT).show(); return }
-        val name = scName.text.toString().trim().ifEmpty { Shortcuts.suggestName(url) }
-        sendOps(shortcuts.add(name, scCat, url, null), "$name enviado para a TV")
-        scUrl.setText(""); scName.setText("")
-        renderSent()
+    private fun itensDaCategoria(): List<Atalhos.Item> {
+        val l = lista ?: return emptyList()
+        return if (catAtual == "__fav") l.itens.filter { it.fav && !it.hidden }
+        else l.itens.filter { it.cat == catAtual && !it.hidden }
     }
 
-    private fun sendOps(ops: org.json.JSONArray, okMessage: String) {
-        if (tv.state != LgTv.State.CONNECTED) {
-            Toast.makeText(this, "Liga-te primeiro à TV", Toast.LENGTH_SHORT).show()
+    private fun renderGrid() {
+        grid.removeAllViews()
+        val itens = itensDaCategoria()
+        val w = (resources.displayMetrics.widthPixels - dp(40) - dp(12)) / 2
+        if (itens.isEmpty()) {
+            grid.addView(text("Sem atalhos nesta categoria.", 14f, 0x99F3F4F8.toInt()).apply { setPadding(0, dp(20), 0, 0) },
+                GridLayout.LayoutParams().apply { columnSpec = GridLayout.spec(0, 2) })
             return
         }
-        tv.sendCinemaOps(ops) { ok, err ->
-            main.post {
-                Toast.makeText(this, if (ok) okMessage else "A TV não aceitou: ${err ?: "erro"} (a app Cinema está instalada?)", Toast.LENGTH_LONG).show()
+        itens.forEachIndexed { i, item ->
+            val h = Atalhos.wrap(Atalhos.tileHue(i) + item.hueShift * 30)
+            val ink = Atalhos.tinta(h)
+            val app = Atalhos.resolverApp(item, instaladas)
+            val disponivel = app != null || item.url != null
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF),
+                    GradientDrawable(GradientDrawable.Orientation.TL_BR, Atalhos.gradiente(h)).apply {
+                        cornerRadius = dp(18).toFloat(); setStroke(dp(1), 0x24FFFFFF)
+                    }, null)
+                alpha = if (disponivel) 1f else 0.45f
+                setOnClickListener { haptic(it); abrir(item) }
             }
+            val chip = TextView(this).apply {
+                text = Atalhos.iniciais(item.label)
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(ink)
+                background = rounded(0x33FFFFFF, 10, 1, 0x4DFFFFFF)
+            }
+            tile.addView(chip, LinearLayout.LayoutParams(dp(34), dp(34)))
+            tile.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+            tile.addView(text(item.label, 17f, ink).apply { typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+            grid.addView(tile, GridLayout.LayoutParams().apply {
+                width = w; height = dp(96)
+                setMargins(if (i % 2 == 0) 0 else dp(12), if (i < 2) 0 else dp(12), 0, 0)
+            })
         }
-    }
-
-    private fun appMenu(app: LgTv.AppInfo) {
-        AlertDialog.Builder(this)
-            .setTitle(app.title)
-            .setItems(arrayOf("Pôr no Cinema…", "Copiar ID (${app.id})")) { _, which ->
-                if (which == 0) {
-                    val titles = shortcuts.categories.map { it.second }.toTypedArray()
-                    AlertDialog.Builder(this)
-                        .setTitle("Em que categoria?")
-                        .setItems(titles) { _, i ->
-                            sendOps(shortcuts.add(app.title, shortcuts.categories[i].first, null, app.id), "${app.title} enviado para a TV")
-                            renderSent()
-                        }
-                        .show()
-                } else {
-                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("app id", app.id))
-                    Toast.makeText(this, "ID copiado", Toast.LENGTH_SHORT).show()
-                }
-            }
-            .show()
     }
 
     // ---------------- Ações ----------------
 
-    private fun power() {
-        if (tv.state == LgTv.State.CONNECTED) {
-            tv.turnOff()
-            Toast.makeText(this, "A desligar a TV", Toast.LENGTH_SHORT).show()
-            return
+    private fun abrir(item: Atalhos.Item) {
+        if (tv.state != LgTv.State.CONNECTED) { Toast.makeText(this, "Liga-te primeiro à TV", Toast.LENGTH_SHORT).show(); showConnect(true); return }
+        val app = Atalhos.resolverApp(item, instaladas)
+        when {
+            app != null -> tv.launch(app)
+            item.url != null -> tv.openUrl(item.url)
+            else -> { Toast.makeText(this, "${item.label} não está instalada na TV", Toast.LENGTH_SHORT).show(); return }
         }
+        statusText.text = "A abrir ${item.label}…"
+        main.postDelayed({ refreshNow() }, 2500)
+    }
+
+    private fun power() {
+        if (tv.state == LgTv.State.CONNECTED) { tv.turnOff(); Toast.makeText(this, "A desligar a TV", Toast.LENGTH_SHORT).show(); return }
         val mac = tv.mac
         if (mac.isEmpty()) {
-            Toast.makeText(this, "Liga-te à TV uma vez com ela ligada para o telemóvel aprender a ligá-la.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Liga-te uma vez com a TV ligada; depois o telemóvel já a consegue ligar.", Toast.LENGTH_LONG).show()
             return
         }
         statusText.text = "A ligar a TV…"
@@ -530,103 +395,36 @@ class MainActivity : Activity(), LgTv.Listener {
     }
 
     private fun discover() {
-        statusText.text = "A procurar TVs na rede…"
+        statusText.text = "A procurar a TV na rede…"
         io.execute {
             val found = Net.discover(this)
             main.post {
-                if (found.isEmpty()) {
-                    statusText.text = "Nenhuma TV encontrada. Escreve o IP manualmente."
-                } else {
-                    ipField.setText(found.first())
-                    statusText.text = if (found.size == 1) "TV encontrada: ${found.first()}" else "Encontradas: ${found.joinToString(", ")}"
-                    tv.connect(found.first())
-                }
+                if (found.isEmpty()) statusText.text = "Não encontrei a TV. Escreve o IP."
+                else { ipField.setText(found.first()); tv.connect(found.first()) }
             }
         }
     }
 
-    // ---------------- Pequenas peças de interface ----------------
+    // ---------------- Peças pequenas ----------------
 
-    private fun text(s: String, size: Float, color: Int) = TextView(this).apply {
-        text = s; textSize = size; setTextColor(color)
-    }
+    private fun text(s: String, size: Float, color: Int) = TextView(this).apply { text = s; textSize = size; setTextColor(color) }
 
     private fun rounded(color: Int, radius: Int, stroke: Int, strokeColor: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
-        if (stroke > 0) setStroke(dp(stroke), strokeColor)
+        setColor(color); cornerRadius = dp(radius).toFloat(); if (stroke > 0) setStroke(dp(stroke), strokeColor)
     }
 
-    private fun card() = LinearLayout(this).apply {
-        background = rounded(SURFACE, 18, 1, LINE)
-        setPadding(dp(16), dp(16), dp(16), dp(16))
-    }
-
-    private fun weight() = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-
-    private fun topMargin(m: Int) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(m) }
-
-    private fun space(w: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(dp(w), 1) }
+    private fun lp(top: Int) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
 
     private fun haptic(v: View) = v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
 
-    private fun pill(label: String, accent: Boolean = false, onClick: () -> Unit) = TextView(this).apply {
+    private fun pill(label: String, accent: Boolean, onClick: () -> Unit) = TextView(this).apply {
         text = label
         textSize = 15f
         gravity = Gravity.CENTER
-        setTextColor(if (accent) Color.BLACK else TEXT)
-        val bg = if (accent) rounded(GOLD, 14, 0, 0) else rounded(SURFACE_2, 14, 1, LINE)
+        setTextColor(if (accent) 0xFF14121C.toInt() else Color.WHITE)
+        val bg = if (accent) GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Atalhos.hsl(45, 95, 60), Atalhos.hsl(25, 95, 52))).apply { cornerRadius = dp(14).toFloat() }
+                 else rounded(0x14FFFFFF, 14, 1, 0x33FFFFFF)
         background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), bg, null)
-        setPadding(dp(8), dp(14), dp(8), dp(14))
         setOnClickListener { haptic(it); onClick() }
-    }
-
-    /** Botão que repete a ação enquanto estiver premido (ex.: volume). */
-    private fun repeatButton(label: String, action: () -> Unit) = pill(label) {}.apply {
-        setOnClickListener(null)
-        val repeater = object : Runnable {
-            override fun run() { action(); main.postDelayed(this, 160) }
-        }
-        setOnTouchListener { v, e ->
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { v.isPressed = true; haptic(v); action(); main.postDelayed(repeater, 450) }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { v.isPressed = false; main.removeCallbacks(repeater) }
-            }
-            true
-        }
-    }
-
-    private fun buttonRow(vararg items: Pair<String, () -> Unit>) = LinearLayout(this).apply {
-        items.forEachIndexed { i, (label, action) ->
-            if (i > 0) addView(space(8))
-            addView(pill(label, onClick = action), weight())
-        }
-    }
-
-    private fun roundButton(label: String, size: Int, color: Int, onClick: () -> Unit) = TextView(this).apply {
-        text = label
-        textSize = 22f
-        gravity = Gravity.CENTER
-        setTextColor(color)
-        background = RippleDrawable(
-            ColorStateList.valueOf(0x33C9A96E),
-            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(SURFACE); setStroke(dp(1), color) },
-            null,
-        )
-        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
-        setOnClickListener { haptic(it); onClick() }
-    }
-
-    private fun segment(label: String, onClick: () -> Unit) = TextView(this).apply {
-        text = label
-        textSize = 14f
-        gravity = Gravity.CENTER
-        setPadding(0, dp(10), 0, dp(10))
-        setOnClickListener { haptic(it); onClick() }
-    }
-
-    private fun styleSegment(v: TextView, active: Boolean) {
-        v.background = if (active) rounded(SURFACE_2, 26, 1, GOLD) else null
-        v.setTextColor(if (active) GOLD else MUTED)
     }
 }

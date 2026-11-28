@@ -266,6 +266,13 @@ class LgTv(private val context: Context, private val listener: Listener) {
     fun channelDown() = request("ssap://tv/channelDown")
     fun turnOff() = request("ssap://system/turnOff")
     fun launch(appId: String) = request("ssap://system.launcher/launch", JSONObject().put("id", appId))
+    /** Abre um endereço no browser da TV. */
+    fun openUrl(url: String) = request("ssap://system.launcher/open", JSONObject().put("target", url))
+
+    /** App que está a dar na TV neste momento. */
+    fun foregroundApp(cb: (String?) -> Unit) =
+        request("ssap://com.webos.applicationManager/getForegroundAppInfo") { p, _ -> cb(p?.optString("appId")?.ifEmpty { null }) }
+
     fun insertText(text: String) = request("ssap://com.webos.service.ime/insertText", JSONObject().put("text", text).put("replace", 0))
     fun deleteChars(count: Int) = request("ssap://com.webos.service.ime/deleteCharacters", JSONObject().put("count", count))
     fun sendEnter() = request("ssap://com.webos.service.ime/sendEnterKey")

@@ -51,13 +51,11 @@ A sessão do Modo Programador dura cerca de 1000 horas. Quando expira, a LG apag
 3. Abre o **Cinema Remote** com a TV ligada e o telemóvel no mesmo Wi-Fi.
 4. Toca em **Procurar TV** (ou escreve o IP) e, na TV, **aceita o pedido** que aparece.
 
-O que o comando faz:
-- **Setas ou touchpad**: alterna no topo. No touchpad, desliza para mover o cursor, toca para clicar e usa dois dedos para deslizar a página.
-- **Botões de volume do telemóvel** controlam o volume da TV.
-- **Escrever na TV**: abre uma pesquisa (Netflix, YouTube…) e escreve no telemóvel.
-- **Apps da TV**: toca para abrir. Mantém premido para pôr a app no Cinema ou copiar o ID.
-- **★ Cinema** abre a tua interface na TV.
-- **⏻** desliga a TV. Para a **ligar** pelo telemóvel, ativa nas definições da TV a opção para ligar pela rede (o nome varia: *Ligar através de Wi-Fi*, *Ligar com aplicação móvel*…). O telemóvel aprende sozinho o endereço da TV na primeira ligação.
+O que a app faz (um só ecrã):
+- **Atalhos**: as mesmas categorias e cores da TV. Toca num atalho e ele abre na TV (app ou site).
+- **Volume**: botões − e + em baixo (mantém premido para repetir) e, ao meio, o botão para cortar o som. Os botões de volume do telemóvel também mudam o volume da TV.
+- **⏻**: desliga a TV. Para a **ligar** pelo telemóvel, ativa nas definições da TV a opção para ligar pela rede (*Ligar através de Wi-Fi*, *Ligar com aplicação móvel*…). O telemóvel aprende o endereço da TV na primeira ligação.
+- Os atalhos vêm do `tv-app/config.json` do GitHub: quando o mudas lá, o telemóvel atualiza-se ao abrir.
 
 Dica: no router, reserva um IP fixo para a TV (*DHCP reservation*), para o comando a encontrar sempre no mesmo endereço.
 
