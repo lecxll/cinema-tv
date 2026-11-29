@@ -26,7 +26,6 @@ import android.widget.GridLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.util.concurrent.Executors
@@ -37,7 +36,10 @@ import java.util.concurrent.Executors
  */
 class MainActivity : Activity(), LgTv.Listener {
 
-    companion object { const val BROWSER = "com.webos.app.browser" }
+    companion object {
+        const val BROWSER = "com.webos.app.browser"
+        const val ATALHOS = 0; const val RATO = 1; const val TECLADO = 2; const val AMBOS = 3
+    }
 
     private lateinit var tv: LgTv
     private val main = Handler(Looper.getMainLooper())
@@ -52,7 +54,10 @@ class MainActivity : Activity(), LgTv.Listener {
     private lateinit var statusText: TextView
     private lateinit var chips: LinearLayout
     private lateinit var grid: GridLayout
-    private lateinit var gridScroll: ScrollView
+    private lateinit var pager: SwipeFrame
+    private lateinit var dots: LinearLayout
+    private var page = 0
+    private var perPage = 8
     private lateinit var connectPanel: LinearLayout
     private lateinit var ipField: EditText
     private lateinit var volText: TextView
@@ -60,17 +65,19 @@ class MainActivity : Activity(), LgTv.Listener {
     private var wakingUntil = 0L
     private var nowAppId: String? = null
 
-    // Modo rato: aparece sozinho quando a TV está no browser
+    // Modos: atalhos, rato, teclado, rato + teclado (botões sempre visíveis no topo)
+    private lateinit var topRow: View
     private lateinit var chipScroll: HorizontalScrollView
-    private lateinit var mouseBar: LinearLayout
     private lateinit var mousePanel: LinearLayout
     private lateinit var touchpad: Touchpad
     private lateinit var kbRow: LinearLayout
     private lateinit var kbField: EditText
-    private lateinit var kbButton: TextView
+    private lateinit var kbHint: View
+    private lateinit var kbTip: View
     private lateinit var dock: View
-    private var mouseMode = false
-    private var keyboardOpen = false
+    private val modeButtons = arrayOfNulls<ImageView>(4)
+    private var mode = ATALHOS
+    private val keyboardOpen get() = mode == TECLADO || mode == AMBOS
     private var forcedShortcuts = false
     private var lastTyped = ""
     private var suppressWatcher = false
@@ -170,9 +177,9 @@ class MainActivity : Activity(), LgTv.Listener {
     override fun onTextField(focused: Boolean) {
         main.post {
             fieldFocused = focused
-            if (focused && tv.state == LgTv.State.CONNECTED) {
-                if (!mouseMode) { forcedShortcuts = false; setMouseMode(true) }
-                if (!keyboardOpen) openKeyboard()
+            if (focused && tv.state == LgTv.State.CONNECTED && !keyboardOpen) {
+                forcedShortcuts = false
+                setMode(AMBOS)
             }
             updateSendLabel()
         }
@@ -192,10 +199,7 @@ class MainActivity : Activity(), LgTv.Listener {
                         nome != null -> "Ligado · a ver $nome"
                         else -> "Ligado à TV"
                     }
-                    if (mudou) {
-                        if (!keyboardOpen) setMouseMode(noBrowser && !forcedShortcuts)
-                        renderChips()
-                    }
+                    if (mudou && !keyboardOpen) setMode(if (noBrowser && !forcedShortcuts) RATO else ATALHOS)
                 }
             }
         }
@@ -225,25 +229,45 @@ class MainActivity : Activity(), LgTv.Listener {
         st.setOnClickListener { showConnect(connectPanel.visibility != View.VISIBLE) }
         titles.addView(st)
         header.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(powerButton())
+        val icons = listOf(RATO to CursorIcon(dp(1).toFloat()), TECLADO to KeyboardIcon(dp(2).toFloat()), AMBOS to BothIcon(dp(2).toFloat()))
+        val nomes = mapOf(RATO to "Rato", TECLADO to "Teclado", AMBOS to "Rato e teclado")
+        for ((m, icon) in icons) {
+            val b = ImageView(this).apply {
+                setImageDrawable(icon)
+                scaleType = ImageView.ScaleType.CENTER
+                contentDescription = nomes[m]
+                setOnClickListener {
+                    haptic(it)
+                    if (mode == m) { forcedShortcuts = nowAppId == BROWSER; setMode(ATALHOS) } else setMode(m)
+                }
+            }
+            modeButtons[m] = b
+            header.addView(b, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginStart = dp(8) })
+        }
+        header.addView(powerButton().apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(10) })
         col.addView(header)
 
         // Categorias (mais espaço por cima e por baixo)
-        val topRow = FrameLayout(this)
         chipScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipToPadding = false; setPadding(dp(20), 0, dp(20), 0) }
         chips = LinearLayout(this)
         chipScroll.addView(chips)
-        topRow.addView(chipScroll)
-        mouseBar = buildMouseBar()
-        topRow.addView(mouseBar)
-        col.addView(topRow, lp(top = 30))
+        topRow = chipScroll
+        col.addView(chipScroll, lp(top = 30))
 
         // Atalhos
-        gridScroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; clipToPadding = false; setPadding(dp(20), 0, dp(20), dp(120)) }
+        // Atalhos em páginas: deslizar ← página seguinte, → página anterior; pontinhos por baixo
+        pager = SwipeFrame(this) { dir -> mudarPagina(dir) }.apply { setPadding(dp(20), 0, dp(20), dp(110)) }
+        val pageCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         grid = GridLayout(this).apply { columnCount = 2 }
-        gridScroll.addView(grid)
+        pageCol.addView(grid)
+        dots = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, dp(16), 0, 0) }
+        pageCol.addView(dots, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        pager.addView(pageCol, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        pager.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) main.post { renderGrid() }
+        }
         val body = FrameLayout(this)
-        body.addView(gridScroll)
+        body.addView(pager, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         mousePanel = buildMousePanel()
         body.addView(mousePanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         connectPanel = buildConnect()
@@ -253,7 +277,7 @@ class MainActivity : Activity(), LgTv.Listener {
         // Barra do som (fixa em baixo)
         dock = buildDock()
         root.addView(dock, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply { setMargins(dp(12), 0, dp(12), dp(14)) })
-        setMouseMode(false)
+        setMode(ATALHOS)
         return root
     }
 
@@ -351,7 +375,7 @@ class MainActivity : Activity(), LgTv.Listener {
 
     private fun showConnect(show: Boolean) {
         connectPanel.visibility = if (show) View.VISIBLE else View.GONE
-        gridScroll.alpha = if (show) 0.25f else 1f
+        pager.alpha = if (show) 0.25f else 1f
     }
 
     private fun categoriasVisiveis(): List<Atalhos.Categoria> {
@@ -361,18 +385,6 @@ class MainActivity : Activity(), LgTv.Listener {
 
     private fun renderChips() {
         chips.removeAllViews()
-        if (nowAppId == BROWSER) {
-            chips.addView(TextView(this).apply {
-                text = "➤ Rato"
-                textSize = 14f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(0xFF14121C.toInt())
-                setPadding(dp(16), dp(10), dp(16), dp(10))
-                background = accentBg(20)
-                setOnClickListener { haptic(it); forcedShortcuts = false; setMouseMode(true) }
-            })
-            chips.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
-        }
         categoriasVisiveis().forEachIndexed { i, c ->
             if (i > 0) chips.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
             val on = c.id == catAtual
@@ -391,7 +403,7 @@ class MainActivity : Activity(), LgTv.Listener {
                     setCompoundDrawablesRelativeWithIntrinsicBounds(Dot(Atalhos.hsl(h, 85, 55), dp(8)), null, null, null)
                     compoundDrawablePadding = dp(8)
                 }
-                setOnClickListener { haptic(it); catAtual = c.id; renderChips(); renderGrid(); gridScroll.scrollTo(0, 0) }
+                setOnClickListener { haptic(it); catAtual = c.id; page = 0; renderChips(); renderGrid() }
             }
             chips.addView(chip)
         }
@@ -403,9 +415,49 @@ class MainActivity : Activity(), LgTv.Listener {
         else l.itens.filter { it.cat == catAtual && !it.hidden }
     }
 
+    /** Quantos cartões cabem numa página (2 colunas, filas de 96 + 12). */
+    private fun calcPerPage(): Int {
+        val h = pager.height - pager.paddingTop - pager.paddingBottom - dp(36) // espaço dos pontinhos
+        if (h <= 0) return perPage
+        val rows = maxOf(1, (h + dp(12)) / (dp(96) + dp(12)))
+        return rows * 2
+    }
+
+    private fun mudarPagina(dir: Int) {
+        val total = paginas()
+        val nova = page + dir
+        if (nova < 0 || nova >= total) {
+            grid.animate().translationX(-dir * dp(14).toFloat()).setDuration(90).withEndAction { grid.animate().translationX(0f).setDuration(120).start() }.start()
+            return
+        }
+        page = nova
+        renderGrid()
+        grid.translationX = dir * dp(80).toFloat(); grid.alpha = 0.3f
+        grid.animate().translationX(0f).alpha(1f).setDuration(200).start()
+    }
+
+    private fun paginas(): Int = maxOf(1, (itensDaCategoria().size + perPage - 1) / perPage)
+
+    private fun renderDots(total: Int) {
+        dots.removeAllViews()
+        if (total <= 1) return
+        for (i in 0 until total) {
+            val on = i == page
+            dots.addView(View(this).apply {
+                background = if (on) accentBg(4) else rounded(0x55FFFFFF, 4, 0, 0)
+                setOnClickListener { val d = i - page; if (d != 0) { page = i - (if (d > 0) 1 else -1); mudarPagina(if (d > 0) 1 else -1) } }
+            }, LinearLayout.LayoutParams(if (on) dp(22) else dp(8), dp(8)).apply { setMargins(dp(4), 0, dp(4), 0) })
+        }
+    }
+
     private fun renderGrid() {
         grid.removeAllViews()
-        val itens = itensDaCategoria()
+        perPage = calcPerPage()
+        val todos = itensDaCategoria()
+        page = page.coerceIn(0, paginas() - 1)
+        val inicio = page * perPage
+        val itens = todos.drop(inicio).take(perPage)
+        renderDots(paginas())
         val w = (resources.displayMetrics.widthPixels - dp(40) - dp(12)) / 2
         if (itens.isEmpty()) {
             grid.addView(text("Sem atalhos nesta categoria.", 14f, 0x99F3F4F8.toInt()).apply { setPadding(0, dp(20), 0, 0) },
@@ -413,7 +465,7 @@ class MainActivity : Activity(), LgTv.Listener {
             return
         }
         itens.forEachIndexed { i, item ->
-            val h = Atalhos.wrap(Atalhos.tileHue(i) + item.hueShift * 30)
+            val h = Atalhos.wrap(Atalhos.tileHue(inicio + i) + item.hueShift * 30)
             val ink = Atalhos.tinta(h)
             val app = Atalhos.resolverApp(item, instaladas)
             val disponivel = app != null || item.url != null
@@ -448,33 +500,6 @@ class MainActivity : Activity(), LgTv.Listener {
     // ---------------- Modo rato e teclado ----------------
 
     private fun accentBg(radius: Int) = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Atalhos.hsl(45, 95, 60), Atalhos.hsl(25, 95, 52))).apply { cornerRadius = dp(radius).toFloat() }
-
-    private fun buildMouseBar(): LinearLayout {
-        val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), 0, dp(20), 0) }
-        bar.addView(TextView(this).apply {
-            text = "➤  Modo rato"
-            textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xFF14121C.toInt())
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = accentBg(20)
-        })
-        bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        kbButton = smallPill("Teclado") { toggleKeyboard() }
-        bar.addView(kbButton)
-        bar.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
-        bar.addView(smallPill("Atalhos") { forcedShortcuts = true; closeKeyboard(); setMouseMode(false) })
-        return bar
-    }
-
-    private fun smallPill(label: String, onClick: () -> Unit) = TextView(this).apply {
-        text = label
-        textSize = 14f
-        setTextColor(Color.WHITE)
-        setPadding(dp(14), dp(10), dp(14), dp(10))
-        background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), rounded(0x14FFFFFF, 20, 1, 0x2EFFFFFF), null)
-        setOnClickListener { haptic(it); onClick() }
-    }
 
     private fun buildMousePanel(): LinearLayout {
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), 0, dp(20), dp(110)) }
@@ -520,45 +545,49 @@ class MainActivity : Activity(), LgTv.Listener {
             setOnClickListener { haptic(it); sendEnter() }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)))
         panel.addView(kbRow)
-        panel.addView(text("As letras aparecem na TV à medida que escreves", 12f, 0x99F3F4F8.toInt()).apply { tag = "kbhint"; visibility = View.GONE; setPadding(0, dp(6), 0, 0) })
+        kbHint = text("As letras aparecem na TV à medida que escreves", 12f, 0x99F3F4F8.toInt()).apply { visibility = View.GONE; setPadding(0, dp(6), 0, 0) }
+        panel.addView(kbHint)
+        kbTip = text("Endereço (ex.: rtp.pt) → Abrir leva a TV diretamente ao site.\nTexto → aparece no campo selecionado na TV; Enviar confirma.", 13f, 0xBFF3F4F8.toInt()).apply {
+            visibility = View.GONE
+            setLineSpacing(dp(4).toFloat(), 1f)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = rounded(0x0DFFFFFF, 18, 1, 0x1AFFFFFF)
+        }
+        panel.addView(kbTip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(20) })
         return panel
     }
 
-    private fun setMouseMode(on: Boolean) {
-        mouseMode = on
-        mousePanel.visibility = if (on) View.VISIBLE else View.GONE
-        mouseBar.visibility = if (on) View.VISIBLE else View.GONE
-        chipScroll.visibility = if (on) View.INVISIBLE else View.VISIBLE
-        gridScroll.visibility = if (on) View.GONE else View.VISIBLE
-        if (!on) closeKeyboard()
-    }
-
-    private fun toggleKeyboard() { if (keyboardOpen) closeKeyboard() else openKeyboard() }
-
-    private fun openKeyboard() {
-        keyboardOpen = true
-        kbRow.visibility = View.VISIBLE
-        mousePanel.findViewWithTag<View>("kbhint")?.visibility = View.VISIBLE
-        touchpad.compact = true
-        dock.visibility = View.GONE
-        mousePanel.setPadding(dp(20), 0, dp(20), dp(12))
-        kbButton.text = "Fechar teclado"
-        suppressWatcher = true; kbField.setText(""); suppressWatcher = false; lastTyped = ""
-        kbField.requestFocus()
-        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(kbField, InputMethodManager.SHOW_IMPLICIT)
-    }
-
-    private fun closeKeyboard() {
-        if (!::kbRow.isInitialized) return
-        keyboardOpen = false
-        kbRow.visibility = View.GONE
-        mousePanel.findViewWithTag<View>("kbhint")?.visibility = View.GONE
-        touchpad.compact = false
-        dock.visibility = View.VISIBLE
-        mousePanel.setPadding(dp(20), 0, dp(20), dp(110))
-        kbButton.text = "Teclado"
-        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(kbField.windowToken, 0)
-        kbField.clearFocus()
+    private fun setMode(m: Int) {
+        mode = m
+        val atalhos = m == ATALHOS
+        topRow.visibility = if (atalhos) View.VISIBLE else View.GONE
+        pager.visibility = if (atalhos) View.VISIBLE else View.GONE
+        mousePanel.visibility = if (atalhos) View.GONE else View.VISIBLE
+        touchpad.visibility = if (m == TECLADO) View.GONE else View.VISIBLE
+        touchpad.compact = m == AMBOS
+        val kb = m == TECLADO || m == AMBOS
+        kbRow.visibility = if (kb) View.VISIBLE else View.GONE
+        kbRow.setPadding(0, if (m == TECLADO) 0 else dp(14), 0, 0)
+        kbHint.visibility = if (kb) View.VISIBLE else View.GONE
+        kbTip.visibility = if (m == TECLADO) View.VISIBLE else View.GONE
+        dock.visibility = if (kb) View.GONE else View.VISIBLE
+        mousePanel.setPadding(dp(20), 0, dp(20), if (kb) dp(12) else dp(110))
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        if (kb) {
+            suppressWatcher = true; kbField.setText(""); suppressWatcher = false; lastTyped = ""
+            kbField.requestFocus()
+            kbField.post { imm.showSoftInput(kbField, InputMethodManager.SHOW_IMPLICIT) }
+        } else {
+            imm.hideSoftInputFromWindow(kbField.windowToken, 0)
+            kbField.clearFocus()
+        }
+        for (i in 1..3) {
+            val b = modeButtons[i] ?: continue
+            val on = i == m
+            b.background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), if (on) accentBg(12) else rounded(0x14FFFFFF, 12, 1, 0x2EFFFFFF), null)
+            b.setColorFilter(if (on) 0xFF14121C.toInt() else Color.WHITE)
+        }
+        updateSendLabel()
     }
 
     /** Parece um endereço de site? (tem um ponto e não tem espaços) */
@@ -568,6 +597,7 @@ class MainActivity : Activity(), LgTv.Listener {
     }
 
     private fun updateSendLabel() {
+        if (!::kbField.isInitialized) return
         sendLabel?.text = if (looksLikeUrl(kbField.text.toString()) && !fieldFocused) "Abrir ↵" else "Enviar ↵"
     }
 
@@ -601,7 +631,7 @@ class MainActivity : Activity(), LgTv.Listener {
         val app = Atalhos.resolverApp(item, instaladas)
         when {
             app != null -> tv.launch(app)
-            item.url != null -> { tv.openUrl(item.url); forcedShortcuts = false; setMouseMode(true) }
+            item.url != null -> { tv.openUrl(item.url); forcedShortcuts = false; setMode(RATO) }
             else -> { Toast.makeText(this, "${item.label} não está instalada na TV", Toast.LENGTH_SHORT).show(); return }
         }
         statusText.text = "A abrir ${item.label}…"

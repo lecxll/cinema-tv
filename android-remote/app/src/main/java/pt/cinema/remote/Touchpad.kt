@@ -17,7 +17,7 @@ import kotlin.math.hypot
  * Touchpad para o cursor da TV:
  *  - um dedo arrasta → move o cursor
  *  - um toque → clique; dois toques seguidos → duplo clique (ecrã inteiro nos vídeos)
- *  - dois dedos ↑↓, ou a faixa "DESLIZAR" à direita → desliza a página
+ *  - dois dedos ↑↓ → desliza a página
  */
 @SuppressLint("ViewConstructor")
 class Touchpad(
@@ -33,19 +33,16 @@ class Touchpad(
     private val d = resources.displayMetrics.density
     private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2 * d }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val strip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x12FFFFFF }
-    private val stripLine = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1 * d; color = 0x1FFFFFFF }
     private val title = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF3F4F8.toInt(); textAlign = Paint.Align.CENTER; textSize = 16 * d; isFakeBoldText = true }
     private val hint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB3F3F4F8.toInt(); textAlign = Paint.Align.CENTER; textSize = 13 * d }
     private val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB3F3F4F8.toInt(); textAlign = Paint.Align.CENTER; textSize = 11 * d }
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
 
-    private val stripW get() = 34 * d
     private var lastX = 0f; private var lastY = 0f
     private var downX = 0f; private var downY = 0f; private var downT = 0L
     private var accX = 0f; private var accY = 0f; private var accScroll = 0f
-    private var mode = 0 // 0 = mover, 1 = deslizar (2 dedos), 2 = faixa
+    private var mode = 0 // 0 = mover, 1 = deslizar (2 dedos)
     private var multi = false
     private var touchX = -1f; private var touchY = -1f
 
@@ -57,20 +54,9 @@ class Touchpad(
         border.shader = LinearGradient(0f, 0f, w, h, Atalhos.hsl(210, 85, 55), Atalhos.hsl(30, 90, 55), Shader.TileMode.CLAMP)
         canvas.drawRoundRect(rect, 24 * d, 24 * d, border)
 
-        // faixa para deslizar
-        val sx = w - stripW - 10 * d
-        rect.set(sx, 14 * d, sx + stripW, h - 14 * d)
-        canvas.drawRoundRect(rect, stripW / 2, stripW / 2, strip)
-        canvas.drawRoundRect(rect, stripW / 2, stripW / 2, stripLine)
-        canvas.drawText("▲", sx + stripW / 2, 34 * d, small)
-        canvas.drawText("▼", sx + stripW / 2, h - 22 * d, small)
-        canvas.save(); canvas.rotate(90f, sx + stripW / 2, h / 2)
-        canvas.drawText("D E S L I Z A R", sx + stripW / 2, h / 2 + 4 * d, small)
-        canvas.restore()
-
-        val cx = (w - stripW - 10 * d) / 2
+        val cx = w / 2
         if (compact) {
-            canvas.drawText("Touchpad · toca no campo da página", cx, h / 2 - 4 * d, hint)
+            canvas.drawText("Touchpad · clica no campo da página", cx, h / 2 - 4 * d, hint)
             canvas.drawText("para escrever", cx, h / 2 + 14 * d, hint)
         } else {
             canvas.drawText("Touchpad", cx, h / 2 - 50 * d, title)
@@ -89,15 +75,13 @@ class Touchpad(
             MotionEvent.ACTION_DOWN -> {
                 lastX = e.x; lastY = e.y; downX = e.x; downY = e.y; downT = System.currentTimeMillis()
                 accX = 0f; accY = 0f; accScroll = 0f; multi = false
-                mode = if (e.x > width - stripW - 14 * d) 2 else 0
+                mode = 0
                 touchX = e.x; touchY = e.y; invalidate()
             }
             MotionEvent.ACTION_POINTER_DOWN -> { multi = true; mode = 1; lastY = avgY(e) }
             MotionEvent.ACTION_MOVE -> {
                 if (mode == 1 && e.pointerCount >= 2) {
                     val y = avgY(e); scrollBy((lastY - y) / d); lastY = y
-                } else if (mode == 2) {
-                    scrollBy((e.y - lastY) / d); lastY = e.y
                 } else if (mode == 0 && !multi) {
                     accX += (e.x - lastX) * 1.8f / d
                     accY += (e.y - lastY) * 1.8f / d

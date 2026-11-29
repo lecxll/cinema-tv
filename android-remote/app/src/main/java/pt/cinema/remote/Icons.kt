@@ -56,3 +56,54 @@ class Dot(color: Int, private val size: Int) : Drawable() {
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
+
+/** Seta do cursor (Rato). */
+class CursorIcon(unit: Float) : Drawable() {
+    private val s = unit
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.FILL }
+    override fun getIntrinsicWidth() = (20 * s).toInt()
+    override fun getIntrinsicHeight() = (20 * s).toInt()
+    override fun draw(canvas: Canvas) {
+        val w = bounds.width().toFloat(); val x = bounds.left.toFloat(); val y = bounds.top.toFloat()
+        val k = w / 24f
+        val p = Path().apply {
+            moveTo(x + 5 * k, y + 2 * k); lineTo(x + 19 * k, y + 12.5f * k); lineTo(x + 12.8f * k, y + 13.7f * k)
+            lineTo(x + 16.4f * k, y + 20.3f * k); lineTo(x + 13.8f * k, y + 21.7f * k); lineTo(x + 10.2f * k, y + 15.1f * k)
+            lineTo(x + 5 * k, y + 19.5f * k); close()
+        }
+        canvas.drawPath(p, paint)
+    }
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+    override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter }
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/** Teclado. */
+class KeyboardIcon(stroke: Float) : LineIcon(stroke, 0xFFFFFFFF.toInt()) {
+    override fun draw(canvas: Canvas) {
+        val w = bounds.width().toFloat(); val x = bounds.left.toFloat(); val y = bounds.top.toFloat()
+        canvas.drawRoundRect(RectF(x + w * 0.06f, y + w * 0.26f, x + w * 0.94f, y + w * 0.76f), w * 0.08f, w * 0.08f, paint)
+        for (i in 0..3) canvas.drawPoint(x + w * (0.25f + i * 0.167f), y + w * 0.43f, paint)
+        canvas.drawLine(x + w * 0.3f, y + w * 0.6f, x + w * 0.7f, y + w * 0.6f, paint)
+    }
+}
+
+/** Teclado com seta (Rato + Teclado). */
+class BothIcon(stroke: Float) : LineIcon(stroke, 0xFFFFFFFF.toInt(), 24) {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFFFFFFFF.toInt() }
+    override fun draw(canvas: Canvas) {
+        val w = bounds.width().toFloat(); val x = bounds.left.toFloat(); val y = bounds.top.toFloat()
+        canvas.drawRoundRect(RectF(x + w * 0.04f, y + w * 0.38f, x + w * 0.6f, y + w * 0.84f), w * 0.06f, w * 0.06f, paint)
+        for (i in 0..2) canvas.drawPoint(x + w * (0.16f + i * 0.14f), y + w * 0.53f, paint)
+        canvas.drawLine(x + w * 0.16f, y + w * 0.7f, x + w * 0.46f, y + w * 0.7f, paint)
+        val k = w / 30f
+        val p = Path().apply {
+            moveTo(x + 19 * k, y + 1 * k); lineTo(x + 29 * k, y + 8.5f * k); lineTo(x + 24.6f * k, y + 9.4f * k)
+            lineTo(x + 27.2f * k, y + 14.1f * k); lineTo(x + 25.3f * k, y + 15.1f * k); lineTo(x + 22.7f * k, y + 10.4f * k)
+            lineTo(x + 19 * k, y + 13.4f * k); close()
+        }
+        canvas.drawPath(p, fill)
+    }
+    override fun setColorFilter(colorFilter: ColorFilter?) { super.setColorFilter(colorFilter); fill.colorFilter = colorFilter }
+}

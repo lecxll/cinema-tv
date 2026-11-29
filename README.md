@@ -55,7 +55,8 @@ O que a app faz (um só ecrã):
 - **Atalhos**: as mesmas categorias e cores da TV. Toca num atalho e ele abre na TV (app ou site).
 - **Volume**: botões − e + em baixo (mantém premido para repetir) e, ao meio, o botão para cortar o som. Os botões de volume do telemóvel também mudam o volume da TV.
 - **⏻**: desliga a TV. Para a **ligar** pelo telemóvel, ativa nas definições da TV a opção para ligar pela rede (*Ligar através de Wi-Fi*, *Ligar com aplicação móvel*…). O telemóvel aprende o endereço da TV na primeira ligação.
-- **Modo rato** (sozinho quando a TV abre um site): touchpad para mover o cursor, um toque = clique, dois dedos ↑↓ ou a faixa DESLIZAR = deslizar a página, dois toques = duplo clique (ecrã inteiro). **Teclado**: escreve no telemóvel e o texto aparece no campo da página onde clicaste; **Enviar ↵** confirma. **Atalhos** volta aos cartões.
+- **Rato · Teclado · Rato + Teclado**: três botões sempre visíveis ao lado do ⏻. O rato abre sozinho quando a TV abre um site e o teclado abre sozinho quando clicas num campo na TV; se não abrirem, usa os botões. Tocar outra vez no botão ativo volta aos atalhos. Touchpad: um dedo move, um toque clica, dois dedos ↑↓ deslizam, dois toques = ecrã inteiro. Teclado: um endereço (ex.: rtp.pt) abre-se com **Abrir**; texto vai para o campo selecionado e **Enviar** confirma.
+- **Páginas de atalhos**: se não couberem no ecrã, desliza para a esquerda para a página seguinte e para a direita para voltar; os pontinhos mostram a página.
 - Os atalhos vêm do `tv-app/config.json` do GitHub: quando o mudas lá, o telemóvel atualiza-se ao abrir.
 
 Dica: no router, reserva um IP fixo para a TV (*DHCP reservation*), para o comando a encontrar sempre no mesmo endereço.
