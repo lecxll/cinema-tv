@@ -248,10 +248,10 @@ class MainActivity : Activity(), LgTv.Listener {
         // Cabeçalho
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(26), dp(20), 0) }
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titles.addView(text("NUNU_RJP452º", 22f, Color.WHITE).apply {
-            typeface = Typeface.DEFAULT_BOLD; maxLines = 1
-            setAutoSizeTextTypeUniformWithConfiguration(14, 22, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(30)))
+        titles.addView(text("NUNU RJP452º", 14f, 0xE6F3F4F8.toInt()).apply {
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            letterSpacing = 0.18f; maxLines = 1
+        })
         val st = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(4), 0, 0) }
         statusDot = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFFE05A5A.toInt()) } }
         st.addView(statusDot, LinearLayout.LayoutParams(dp(8), dp(8)))
