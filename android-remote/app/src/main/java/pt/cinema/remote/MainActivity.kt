@@ -248,7 +248,10 @@ class MainActivity : Activity(), LgTv.Listener {
         // Cabeçalho
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(20), dp(26), dp(20), 0) }
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titles.addView(text("NUNU RJP452º", 14f, 0xE6F3F4F8.toInt()).apply {
+        titles.addView(text("", 14f, 0xE6F3F4F8.toInt()).apply {
+            text = android.text.SpannableString("NUNU RJP452º").apply {
+                setSpan(android.text.style.RelativeSizeSpan(0.72f), 5, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             letterSpacing = 0.18f; maxLines = 1
         })
