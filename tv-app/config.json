@@ -1,7 +1,7 @@
 {
  "_comment": "Atalhos de origem do Cinema. Depois da 1.ª utilização, os atalhos passam a ser geridos na própria TV (OK longo = editar) e pela app Cinema Remote. 'appId' = app do webOS; 'match' = nomes para encontrar a app instalada; 'url' = site aberto no browser da TV quando não há app. 'favOrder' = ordem dos Favoritos; a app do telemóvel guarda a tua ordem e as tuas estrelas e envia-as para a TV.",
  "version": 2,
- "rev": 4,
+ "rev": 5,
  "categories": [
   {
    "id": "subscricoes",
@@ -13,11 +13,11 @@
   },
   {
    "id": "canais",
-   "title": "Canais PT"
+   "title": "TDT PT"
   },
   {
    "id": "apps",
-   "title": "Apps PT"
+   "title": "Web PT"
   },
   {
    "id": "sistema",

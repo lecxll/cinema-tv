@@ -119,4 +119,4 @@ python3 tests/tv_test.py
 - As estrelas e a ordem ficam no telemóvel e seguem para a TV da próxima vez que o Cinema estiver aberto na TV (assim nunca interrompe o que estás a ver).
 - **Premir 4 segundos** (sem mexer) num cartão: a estrela passa a caixote do lixo; toca no caixote e o cartão vai para a **Reciclagem**. Lá dentro, toca em ↺ para o recuperar.
 - **Arrastar para cima**, para uma categoria: o cartão muda para essa categoria (para ★ Favoritos junta-o aos favoritos).
-- Categorias: Favoritos · Subscrições · Sem subscrições · Canais PT (TDT) · Apps PT · Sistema.
+- Categorias: Favoritos · Subscrições · Sem subscrições · TDT PT · Web PT · Sistema.

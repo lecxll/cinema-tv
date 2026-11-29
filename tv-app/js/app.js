@@ -6,7 +6,7 @@
   var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 461, ESC: 27, BACKSPACE: 8 };
   var BROWSER = "com.webos.app.browser";
   var SELF_ID = "pt.cinema.home";
-  var CONFIG_REV = 4, OLD_DEFAULTS = ["cnn-portugal", "kanopy", "pluto-tv", "rtp-acores", "rtp-africa", "rtp-madeira", "rtp-mundo", "skyshowtime", "tvi-ficcao", "tvi-reality", "v", "zig-zag"];
+  var CONFIG_REV = 5, OLD_DEFAULTS = ["cnn-portugal", "kanopy", "pluto-tv", "rtp-acores", "rtp-africa", "rtp-madeira", "rtp-mundo", "skyshowtime", "tvi-ficcao", "tvi-reality", "v", "zig-zag"];
   var STORE = "cinema.data.v2", KNOWN = "cinema.known", FOCUS = "cinema.focus";
   var COLS = 4, LONG_PRESS_MS = 700;
   var isTV = typeof window.PalmServiceBridge !== "undefined";
