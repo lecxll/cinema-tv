@@ -33,6 +33,8 @@ class LgTv(private val context: Context, private val listener: Listener) {
         fun onApps(apps: List<AppInfo>)
         fun onVolume(volume: Int, muted: Boolean)
         fun onMac(mac: String)
+        /** Um campo de texto na TV ganhou (true) ou perdeu (false) o foco. */
+        fun onTextField(focused: Boolean) {}
     }
 
     private val prefs = context.getSharedPreferences("tv", Context.MODE_PRIVATE)
@@ -179,6 +181,26 @@ class LgTv(private val context: Context, private val listener: Listener) {
             }
         }
         openPointer()
+        registerKeyboard()
+    }
+
+    /**
+     * Regista o telemóvel como teclado remoto. As TVs recentes só aceitam texto
+     * (insertText) de quem está registado, e avisam quando um campo ganha o foco.
+     */
+    private fun registerKeyboard() {
+        subscribe("ssap://com.webos.service.ime/registerRemoteKeyboard") { p, _ ->
+            val w = p?.optJSONObject("currentWidget") ?: return@subscribe
+            listener.onTextField(w.optBoolean("focus", false))
+        }
+    }
+
+    fun subscribe(uri: String, payload: JSONObject = JSONObject(), cb: (JSONObject?, String?) -> Unit) {
+        val socket = ws ?: return
+        val id = "sub_" + ids.getAndIncrement()
+        callbacks[id] = cb
+        val msg = JSONObject().put("id", id).put("type", "subscribe").put("uri", uri).put("payload", payload)
+        socket.send(msg.toString())
     }
 
     private fun handle(text: String) {
@@ -273,9 +295,11 @@ class LgTv(private val context: Context, private val listener: Listener) {
     fun foregroundApp(cb: (String?) -> Unit) =
         request("ssap://com.webos.applicationManager/getForegroundAppInfo") { p, _ -> cb(p?.optString("appId")?.ifEmpty { null }) }
 
-    fun insertText(text: String) = request("ssap://com.webos.service.ime/insertText", JSONObject().put("text", text).put("replace", 0))
+    fun insertText(text: String, cb: ((String?) -> Unit)? = null) =
+        request("ssap://com.webos.service.ime/insertText", JSONObject().put("text", text).put("replace", false)) { _, err -> cb?.invoke(err) }
     fun deleteChars(count: Int) = request("ssap://com.webos.service.ime/deleteCharacters", JSONObject().put("count", count))
-    fun sendEnter() = request("ssap://com.webos.service.ime/sendEnterKey")
+    fun sendEnter(cb: ((String?) -> Unit)? = null) =
+        request("ssap://com.webos.service.ime/sendEnterKey") { _, err -> cb?.invoke(err) }
     /** Envia alterações de atalhos para a app Cinema na TV (abre-a, com os pedidos como parâmetros). */
     fun sendCinemaOps(ops: JSONArray, cb: ((Boolean, String?) -> Unit)? = null) {
         val payload = JSONObject()

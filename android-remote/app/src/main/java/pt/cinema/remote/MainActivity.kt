@@ -75,6 +75,9 @@ class MainActivity : Activity(), LgTv.Listener {
     private var lastTyped = ""
     private var suppressWatcher = false
     private var started = false
+    private var fieldFocused = false
+    private var sendLabel: TextView? = null
+    private var lastTextError = 0L
     private val poller = object : Runnable {
         override fun run() {
             if (started && tv.state == LgTv.State.CONNECTED) refreshNow()
@@ -162,6 +165,18 @@ class MainActivity : Activity(), LgTv.Listener {
     }
 
     override fun onMac(mac: String) {}
+
+    /** A TV avisa quando clicas num campo de texto: o teclado do telemóvel abre sozinho. */
+    override fun onTextField(focused: Boolean) {
+        main.post {
+            fieldFocused = focused
+            if (focused && tv.state == LgTv.State.CONNECTED) {
+                if (!mouseMode) { forcedShortcuts = false; setMouseMode(true) }
+                if (!keyboardOpen) openKeyboard()
+            }
+            updateSendLabel()
+        }
+    }
 
     private fun refreshNow() {
         tv.foregroundApp { id ->
@@ -467,7 +482,7 @@ class MainActivity : Activity(), LgTv.Listener {
         panel.addView(touchpad, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         kbRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE; setPadding(0, dp(14), 0, 0) }
         kbField = EditText(this).apply {
-            hint = "Escreve aqui…"
+            hint = "Texto ou endereço (ex.: rtp.pt)"
             setHintTextColor(0x66F3F4F8)
             setTextColor(Color.WHITE)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -486,13 +501,15 @@ class MainActivity : Activity(), LgTv.Listener {
                 val del = lastTyped.length - common
                 if (del > 0) tv.deleteChars(del)
                 val add = now.substring(common)
-                if (add.isNotEmpty()) tv.insertText(add)
+                if (add.isNotEmpty()) tv.insertText(add) { err -> if (err != null) textError(err) }
                 lastTyped = now
+                updateSendLabel()
             }
         })
         kbRow.addView(kbField, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         kbRow.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
         kbRow.addView(TextView(this).apply {
+            sendLabel = this
             text = "Enviar ↵"
             textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
@@ -544,9 +561,37 @@ class MainActivity : Activity(), LgTv.Listener {
         kbField.clearFocus()
     }
 
+    /** Parece um endereço de site? (tem um ponto e não tem espaços) */
+    private fun looksLikeUrl(t: String): Boolean {
+        val s = t.trim()
+        return s.isNotEmpty() && !s.contains(' ') && Regex("^(https?://)?[\\w-]+(\\.[\\w-]+)+([/?#].*)?$", RegexOption.IGNORE_CASE).matches(s)
+    }
+
+    private fun updateSendLabel() {
+        sendLabel?.text = if (looksLikeUrl(kbField.text.toString()) && !fieldFocused) "Abrir ↵" else "Enviar ↵"
+    }
+
     private fun sendEnter() {
-        tv.sendEnter()
+        val t = kbField.text.toString().trim()
+        if (looksLikeUrl(t) && !fieldFocused) {
+            // endereço: a TV abre-o diretamente, sem depender do campo da página
+            val url = if (t.startsWith("http", true)) t else "https://$t"
+            tv.openUrl(url)
+            Toast.makeText(this, "A abrir $url na TV", Toast.LENGTH_SHORT).show()
+        } else {
+            tv.sendEnter { err -> if (err != null) { textError(err); tv.button("ENTER") } }
+        }
         suppressWatcher = true; kbField.setText(""); suppressWatcher = false; lastTyped = ""
+        updateSendLabel()
+    }
+
+    private fun textError(err: String) {
+        main.post {
+            val now = System.currentTimeMillis()
+            if (now - lastTextError < 4000) return@post
+            lastTextError = now
+            Toast.makeText(this, "A TV não recebeu o texto ($err). Clica primeiro no campo da página com o touchpad.", Toast.LENGTH_LONG).show()
+        }
     }
 
     // ---------------- Ações ----------------
