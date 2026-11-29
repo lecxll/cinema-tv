@@ -47,7 +47,7 @@ async def main():
 
         S="window.__cinema.state"
         cat = await st(pg, S+".cats["+S+".cat].id")
-        check("arranca na 1.ª categoria real (Streaming)", cat=="streaming", cat)
+        check("arranca na 1.ª categoria real (Streaming)", cat=="subscricoes", cat)
         nums = await st(pg, "Array.from(document.querySelectorAll('.tile')).some(t=>/^\\s*\\d+\\s*$/.test(t.querySelector('.sub')?.textContent||''))")
         check("cartões sem números", not nums)
 
@@ -88,22 +88,22 @@ async def main():
         check("pior caso ≤ 8 setas (+OK = 9 toques)", bfs["worst"] <= 8, f"pior: {bfs['worst']} setas até {bfs['at']} via {bfs['path']}")
         print(f"     média: {bfs['avg']:.1f} setas")
         # Abrir app (Netflix: Streaming, 1.º cartão)
-        await pg.evaluate("(()=>{const S=window.__cinema.state;S.zone='grid';S.cat=1;S.tile={streaming:0};})()")
+        await pg.evaluate("(()=>{const S=window.__cinema.state;S.zone='grid';S.cat=1;S.tile={subscricoes:0};})()")
         await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowLeft"); await pg.wait_for_timeout(50)
         await ok(pg)
         l = await st(pg, "window.__launched.slice(-1)[0]")
         check("OK abre a app Netflix", l and l.get("id")=="netflix", l)
 
         # Site (RTP1 em Diretos RTP) abre no browser
-        await pg.keyboard.press("ArrowLeft"); await press(pg,"ArrowDown",2); await pg.keyboard.press("ArrowRight")
+        await pg.keyboard.press("ArrowLeft"); await press(pg,"ArrowDown",1); await pg.keyboard.press("ArrowRight")
         cur = await st(pg, S+".cats["+S+".cat].id")
-        await pg.evaluate("window.__cinema.state.tile.rtp=0")
+        await pg.evaluate("window.__cinema.state.tile.canais=0")
         await ok(pg)
         l = await st(pg, "window.__launched.slice(-1)[0]")
-        check("RTP1 abre no browser da TV", cur=="rtp" and l["id"]=="com.webos.app.browser" and "rtp1" in l["params"]["target"], l)
+        check("RTP1 abre no browser da TV", cur=="canais" and l["id"]=="com.webos.app.browser" and "rtp1" in l["params"]["target"], l)
 
         # Correspondência pelo nome: RTP Play (TV Portuguesa) → app 'rtp.play.app'
-        await pg.evaluate("(()=>{const S=window.__cinema.state;S.zone='grid';S.cat=S.cats.findIndex(c=>c.id==='tv');S.tile={tv:1};})()")
+        await pg.evaluate("(()=>{const S=window.__cinema.state;S.zone='grid';S.cat=S.cats.findIndex(c=>c.id==='apps');S.tile={apps:1};})()")
         await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowLeft"); await ok(pg)
         l = await st(pg, "window.__launched.slice(-1)[0]")
         check("RTP Play encontrada pelo nome e aberta como app", l["id"]=="rtp.play.app", l)
@@ -119,7 +119,7 @@ async def main():
         await pg.screenshot(path="tests/s2_tv.png")
 
         # Editar: OK longo → menu
-        await pg.evaluate("(()=>{const S=window.__cinema.state;S.zone='grid';S.cat=1;S.tile={streaming:1};})()")
+        await pg.evaluate("(()=>{const S=window.__cinema.state;S.zone='grid';S.cat=1;S.tile={subscricoes:1};})()")
         await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowLeft")
         await okLong(pg)
         vis = await st(pg, "!document.getElementById('editOverlay').hidden")
@@ -129,31 +129,31 @@ async def main():
         check("OK longo não abre a app", launches_before==3, launches_before)
         # Favorito: opção índice 2
         await press(pg,"ArrowDown",2); await ok(pg)
-        fav = await st(pg, "window.__cinema.state.data.items.find(i=>i.id==='disney').fav")
-        # disney já era favorito -> fica false
+        fav = await st(pg, "window.__cinema.state.data.items.find(i=>i.id==='prime-video').fav")
+        # prime video já era favorito -> fica false
         check("alternar favorito", fav is False, fav)
-        # Mover: Disney (índice 1) para a direita
+        # Mover: Prime Video (índice 1) para a direita
         await okLong(pg); await ok(pg)  # Mover
         z = await st(pg, S+".zone"); 
         await pg.keyboard.press("ArrowRight"); await ok(pg)
-        order = await st(pg, "window.__cinema.state.data.items.filter(i=>i.cat==='streaming').map(i=>i.id)")
-        check("mover troca o lugar", z=="move" and order[2]=="disney", order)
+        order = await st(pg, "window.__cinema.state.data.items.filter(i=>i.cat==='subscricoes').map(i=>i.id)")
+        check("mover troca o lugar", z=="move" and order[2]=="prime-video", order)
         # Mudar categoria → Grátis
         await okLong(pg); await pg.keyboard.press("ArrowDown"); await ok(pg)
         names = await st(pg, "Array.from(document.querySelectorAll('#editMenu .opt span:first-child')).map(x=>x.textContent)")
         gi = names.index("Grátis")
         await press(pg,"ArrowDown",gi); await ok(pg)
-        c = await st(pg, "window.__cinema.state.data.items.find(i=>i.id==='disney').cat")
+        c = await st(pg, "window.__cinema.state.data.items.find(i=>i.id==='prime-video').cat")
         check("mudar de categoria", c=="gratis", c)
         # Esconder e mostrar
-        await pg.evaluate("(()=>{const S=window.__cinema.state;S.zone='grid';S.cat=1;S.tile={streaming:0};})()")
+        await pg.evaluate("(()=>{const S=window.__cinema.state;S.zone='grid';S.cat=1;S.tile={subscricoes:0};})()")
         await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowLeft")
         await okLong(pg); await press(pg,"ArrowDown",5); await ok(pg)
         h = await st(pg, "window.__cinema.state.data.items.find(i=>i.id==='netflix').hidden")
         hc = await st(pg, "window.__cinema.state.cats.some(c=>c.id==='__hidden')")
         check("esconder cria a categoria Escondidos", h is True and hc)
         # Remover com confirmação e desfazer
-        await pg.evaluate("(()=>{const S=window.__cinema.state;S.zone='grid';S.cat=1;S.tile={streaming:0};})()")
+        await pg.evaluate("(()=>{const S=window.__cinema.state;S.zone='grid';S.cat=1;S.tile={subscricoes:0};})()")
         await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowLeft")
         first = await st(pg, "window.__cinema.state.tiles[0].item.id")
         await okLong(pg); await press(pg,"ArrowDown",6); await ok(pg)
@@ -170,7 +170,7 @@ async def main():
         await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(300)
         badge = await st(pg, "document.querySelector('.badge-new')?.textContent||''")
         check("app nova detetada no cartão Adicionar", "1 nova" in badge, badge)
-        await pg.evaluate("(()=>{const S=window.__cinema.state;S.zone='grid';S.cat=1;S.tile={streaming:S.tiles.length-1};})()")
+        await pg.evaluate("(()=>{const S=window.__cinema.state;S.zone='grid';S.cat=1;S.tile={subscricoes:S.tiles.length-1};})()")
         await ok(pg)
         addvis = await st(pg, "!document.getElementById('addOverlay').hidden")
         firstAdd = await st(pg, "document.querySelector('.add-item .t')?.textContent")
@@ -178,7 +178,7 @@ async def main():
         await pg.screenshot(path="tests/s4_adicionar.png")
         await ok(pg)
         added = await st(pg, "window.__cinema.state.data.items.find(i=>i.appId==='com.filmin.app')")
-        check("adicionar app da TV", added and added["cat"]=="streaming", added)
+        check("adicionar app da TV", added and added["cat"]=="subscricoes", added)
         # Endereço web
         await pg.keyboard.press("ArrowUp"); await pg.keyboard.press("ArrowRight"); await pg.keyboard.press("ArrowDown")
         await pg.wait_for_timeout(100)
@@ -220,6 +220,20 @@ async def main():
         await pg.evaluate("(()=>{const S=window.__cinema.state;S.cat=0;})()"); await pg.keyboard.press("ArrowUp")
         c = await st(pg, S+".cat"); n = await st(pg, S+".cats.length")
         check("menu dá a volta (↑ no topo vai para o fim)", c==n-1, (c,n))
+        # Estrelas e ordem vindas do telemóvel
+        await pg.evaluate("""window.__cinema.applyRemote({cinema:{ops:[{op:'layout',favs:['sic','tvi','hulu'],order:{subscricoes:['peacock','hbo-max']}}]}})""")
+        favs = await st(pg, "(()=>{const S=window.__cinema.state;S.cat=0;window.__cinema.refresh();return S.tiles.filter(t=>t.item).map(t=>t.item.id)})()")
+        check("favoritos na ordem do telemóvel", favs==['sic','tvi','hulu'], favs)
+        sub = await st(pg, "window.__cinema.state.data.items.filter(i=>i.cat==='subscricoes').map(i=>i.id).slice(0,2)")
+        check("ordem das Subscrições vinda do telemóvel", sub==['peacock','hbo-max'], sub)
+        # Migração de uma lista antiga (com Streaming) mantém atalhos acrescentados
+        await pg.evaluate("""localStorage.setItem('cinema.data.v2', JSON.stringify({version:2,categories:[{id:'streaming',title:'Streaming'}],items:[{id:'netflix',label:'Netflix',cat:'streaming'},{id:'filmin',label:'Filmin',cat:'streaming',url:'https://filmin.pt'}]}))""")
+        await pg.reload(); await pg.wait_for_function("window.__cinemaReady===true"); await pg.wait_for_timeout(300)
+        cats = await st(pg, "window.__cinema.state.data.categories.map(c=>c.title)")
+        fil = await st(pg, "(window.__cinema.state.data.items.find(i=>i.id==='filmin')||{}).cat")
+        check("migração: novas categorias", cats==['Subscrições','Canais','Apps PT','Grátis','Sistema'], cats)
+        check("migração: Filmin acrescentado mantém-se (em Apps PT)", fil=='apps', fil)
+        check("Subscrições: top 10 pela ordem", (await st(pg, "window.__cinema.state.data.items.filter(i=>i.cat==='subscricoes').map(i=>i.label).slice(0,10).join('|')"))=="Netflix|Prime Video|HBO Max|Disney+|Tencent Video|iQIYI|JioHotstar|Paramount+|Hulu|Peacock")
         check("sem erros de JavaScript", not errs, errs[:3])
         await pg.screenshot(path="tests/s6_final.png")
         await b.close()

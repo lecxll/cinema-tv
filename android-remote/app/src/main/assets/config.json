@@ -1,22 +1,19 @@
 {
- "_comment": "Atalhos de origem do Cinema. Depois da 1.ª utilização, os atalhos passam a ser geridos na própria TV (OK longo = editar) e pela app Cinema Remote. 'appId' = app do webOS; 'match' = nomes para encontrar a app instalada; 'url' = site aberto no browser da TV quando não há app.",
+ "_comment": "Atalhos de origem do Cinema. Depois da 1.ª utilização, os atalhos passam a ser geridos na própria TV (OK longo = editar) e pela app Cinema Remote. 'appId' = app do webOS; 'match' = nomes para encontrar a app instalada; 'url' = site aberto no browser da TV quando não há app. 'favOrder' = ordem dos Favoritos; a app do telemóvel guarda a tua ordem e as tuas estrelas e envia-as para a TV.",
  "version": 2,
+ "rev": 3,
  "categories": [
   {
-   "id": "streaming",
-   "title": "Streaming"
+   "id": "subscricoes",
+   "title": "Subscrições"
   },
   {
-   "id": "tv",
-   "title": "TV Portuguesa"
+   "id": "canais",
+   "title": "Canais"
   },
   {
-   "id": "rtp",
-   "title": "Diretos RTP"
-  },
-  {
-   "id": "sictvi",
-   "title": "Diretos SIC · TVI"
+   "id": "apps",
+   "title": "Apps PT"
   },
   {
    "id": "gratis",
@@ -27,11 +24,23 @@
    "title": "Sistema"
   }
  ],
+ "favOrder": [
+  "netflix",
+  "rtp1",
+  "sic",
+  "tvi",
+  "youtube",
+  "disney",
+  "rtp-memoria",
+  "cnn-portugal",
+  "tv-em-direto",
+  "prime-video"
+ ],
  "items": [
   {
    "id": "netflix",
    "label": "Netflix",
-   "cat": "streaming",
+   "cat": "subscricoes",
    "appId": "netflix",
    "match": [
     "netflix"
@@ -39,19 +48,20 @@
    "fav": true
   },
   {
-   "id": "disney",
-   "label": "Disney+",
-   "cat": "streaming",
-   "appId": "com.disney.disneyplus-prod",
+   "id": "prime-video",
+   "label": "Prime Video",
+   "cat": "subscricoes",
+   "appId": "amazon",
    "match": [
-    "disney"
+    "prime video",
+    "amazon"
    ],
    "fav": true
   },
   {
    "id": "hbo-max",
    "label": "HBO Max",
-   "cat": "streaming",
+   "cat": "subscricoes",
    "appId": "com.wbd.stream",
    "match": [
     "hbo max",
@@ -59,36 +69,193 @@
    ]
   },
   {
-   "id": "prime-video",
-   "label": "Prime Video",
-   "cat": "streaming",
-   "appId": "amazon",
+   "id": "disney",
+   "label": "Disney+",
+   "cat": "subscricoes",
+   "appId": "com.disney.disneyplus-prod",
    "match": [
-    "prime video",
-    "amazon"
-   ]
+    "disney"
+   ],
+   "fav": true
+  },
+  {
+   "id": "tencent-video",
+   "cat": "subscricoes",
+   "label": "Tencent Video",
+   "url": "https://wetv.vip/",
+   "sub": "abre WeTV · web"
+  },
+  {
+   "id": "iqiyi",
+   "cat": "subscricoes",
+   "label": "iQIYI",
+   "match": [
+    "iqiyi",
+    "iq"
+   ],
+   "url": "https://www.iq.com/",
+   "sub": "web"
+  },
+  {
+   "id": "jiohotstar",
+   "cat": "subscricoes",
+   "label": "JioHotstar",
+   "url": "https://www.hotstar.com/",
+   "sub": "só na Índia"
+  },
+  {
+   "id": "paramount",
+   "cat": "subscricoes",
+   "label": "Paramount+",
+   "sub": "abre SkyShowtime",
+   "match": [
+    "skyshowtime"
+   ],
+   "url": "https://www.skyshowtime.com/pt"
+  },
+  {
+   "id": "hulu",
+   "cat": "subscricoes",
+   "label": "Hulu",
+   "appId": "com.disney.disneyplus-prod",
+   "match": [
+    "disney"
+   ],
+   "sub": "abre Disney+"
+  },
+  {
+   "id": "peacock",
+   "cat": "subscricoes",
+   "label": "Peacock",
+   "sub": "abre SkyShowtime",
+   "match": [
+    "skyshowtime"
+   ],
+   "url": "https://www.skyshowtime.com/pt"
   },
   {
    "id": "apple-tv",
    "label": "Apple TV",
-   "cat": "streaming",
+   "cat": "subscricoes",
    "appId": "com.apple.appletv",
    "match": [
     "apple tv"
    ]
   },
   {
-   "id": "skyshowtime",
-   "label": "SkyShowtime",
-   "cat": "streaming",
-   "match": [
-    "skyshowtime"
-   ]
+   "id": "rtp1",
+   "label": "RTP1",
+   "cat": "canais",
+   "url": "https://www.rtp.pt/play/direto/rtp1",
+   "sub": "Em direto",
+   "fav": true
+  },
+  {
+   "id": "rtp2",
+   "label": "RTP2",
+   "cat": "canais",
+   "url": "https://www.rtp.pt/play/direto/rtp2",
+   "sub": "Em direto"
+  },
+  {
+   "id": "sic",
+   "label": "SIC",
+   "cat": "canais",
+   "url": "https://sic.pt/direto",
+   "sub": "Em direto",
+   "fav": true
+  },
+  {
+   "id": "tvi",
+   "label": "TVI",
+   "cat": "canais",
+   "url": "https://tviplayer.iol.pt/direto/tvi",
+   "sub": "Em direto",
+   "fav": true
+  },
+  {
+   "id": "cnn-portugal",
+   "label": "CNN Portugal",
+   "cat": "canais",
+   "url": "https://tviplayer.iol.pt/direto/cnn",
+   "sub": "Notícias",
+   "fav": true
+  },
+  {
+   "id": "rtp-noticias",
+   "label": "RTP Notícias",
+   "cat": "canais",
+   "url": "https://www.rtp.pt/play/direto/rtpnoticias",
+   "sub": "Em direto"
+  },
+  {
+   "id": "rtp-memoria",
+   "label": "RTP Memória",
+   "cat": "canais",
+   "url": "https://www.rtp.pt/play/direto/rtpmemoria",
+   "sub": "Clássicos",
+   "fav": true
+  },
+  {
+   "id": "tvi-ficcao",
+   "label": "TVI Ficção",
+   "cat": "canais",
+   "url": "https://tviplayer.iol.pt/direto/tvificcao",
+   "sub": "Novelas"
+  },
+  {
+   "id": "tvi-reality",
+   "label": "TVI Reality",
+   "cat": "canais",
+   "url": "https://tviplayer.iol.pt/direto/tvireality",
+   "sub": "Reality"
+  },
+  {
+   "id": "v",
+   "label": "V+",
+   "cat": "canais",
+   "url": "https://tviplayer.iol.pt/direto/vmais",
+   "sub": "Em direto"
+  },
+  {
+   "id": "rtp-acores",
+   "label": "RTP Açores",
+   "cat": "canais",
+   "url": "https://www.rtp.pt/play/direto/rtpacores",
+   "sub": "Em direto"
+  },
+  {
+   "id": "rtp-madeira",
+   "label": "RTP Madeira",
+   "cat": "canais",
+   "url": "https://www.rtp.pt/play/direto/rtpmadeira",
+   "sub": "Em direto"
+  },
+  {
+   "id": "rtp-africa",
+   "label": "RTP África",
+   "cat": "canais",
+   "url": "https://www.rtp.pt/play/direto/rtpafrica",
+   "sub": "Em direto"
+  },
+  {
+   "id": "rtp-mundo",
+   "label": "RTP Mundo",
+   "cat": "canais",
+   "url": "https://www.rtp.pt/play/direto/rtpmundo",
+   "sub": "Em direto"
+  },
+  {
+   "id": "zig-zag",
+   "label": "Zig Zag",
+   "cat": "canais",
+   "url": "https://www.rtp.pt/play/zigzag/direto/tv",
+   "sub": "Infantil"
   },
   {
    "id": "tv-em-direto",
    "label": "TV em direto",
-   "cat": "tv",
+   "cat": "apps",
    "appId": "com.webos.app.livetv",
    "match": [
     "live tv",
@@ -100,7 +267,7 @@
   {
    "id": "rtp-play",
    "label": "RTP Play",
-   "cat": "tv",
+   "cat": "apps",
    "match": [
     "rtp play",
     "rtp"
@@ -110,7 +277,7 @@
   {
    "id": "opto",
    "label": "OPTO",
-   "cat": "tv",
+   "cat": "apps",
    "match": [
     "opto",
     "opto sic"
@@ -121,7 +288,7 @@
   {
    "id": "tvi-player",
    "label": "TVI Player",
-   "cat": "tv",
+   "cat": "apps",
    "match": [
     "tvi player",
     "tvi"
@@ -131,7 +298,7 @@
   {
    "id": "nos-tv",
    "label": "NOS TV",
-   "cat": "tv",
+   "cat": "apps",
    "match": [
     "nos tv"
    ],
@@ -141,7 +308,7 @@
   {
    "id": "meo",
    "label": "MEO",
-   "cat": "tv",
+   "cat": "apps",
    "match": [
     "tv meo",
     "meo"
@@ -149,113 +316,14 @@
    "sub": "Clientes MEO"
   },
   {
-   "id": "rtp1",
-   "label": "RTP1",
-   "cat": "rtp",
-   "url": "https://www.rtp.pt/play/direto/rtp1",
-   "sub": "Em direto",
+   "id": "youtube",
+   "label": "YouTube",
+   "cat": "gratis",
+   "appId": "youtube.leanback.v4",
+   "match": [
+    "youtube"
+   ],
    "fav": true
-  },
-  {
-   "id": "rtp2",
-   "label": "RTP2",
-   "cat": "rtp",
-   "url": "https://www.rtp.pt/play/direto/rtp2",
-   "sub": "Em direto"
-  },
-  {
-   "id": "rtp-noticias",
-   "label": "RTP Notícias",
-   "cat": "rtp",
-   "url": "https://www.rtp.pt/play/direto/rtpnoticias",
-   "sub": "Em direto"
-  },
-  {
-   "id": "rtp-memoria",
-   "label": "RTP Memória",
-   "cat": "rtp",
-   "url": "https://www.rtp.pt/play/direto/rtpmemoria",
-   "sub": "Clássicos",
-   "fav": true
-  },
-  {
-   "id": "rtp-mundo",
-   "label": "RTP Mundo",
-   "cat": "rtp",
-   "url": "https://www.rtp.pt/play/direto/rtpmundo",
-   "sub": "Em direto"
-  },
-  {
-   "id": "rtp-africa",
-   "label": "RTP África",
-   "cat": "rtp",
-   "url": "https://www.rtp.pt/play/direto/rtpafrica",
-   "sub": "Em direto"
-  },
-  {
-   "id": "rtp-acores",
-   "label": "RTP Açores",
-   "cat": "rtp",
-   "url": "https://www.rtp.pt/play/direto/rtpacores",
-   "sub": "Em direto"
-  },
-  {
-   "id": "rtp-madeira",
-   "label": "RTP Madeira",
-   "cat": "rtp",
-   "url": "https://www.rtp.pt/play/direto/rtpmadeira",
-   "sub": "Em direto"
-  },
-  {
-   "id": "zig-zag",
-   "label": "Zig Zag",
-   "cat": "rtp",
-   "url": "https://www.rtp.pt/play/zigzag/direto/tv",
-   "sub": "Infantil"
-  },
-  {
-   "id": "sic",
-   "label": "SIC",
-   "cat": "sictvi",
-   "url": "https://sic.pt/direto",
-   "sub": "Em direto",
-   "fav": true
-  },
-  {
-   "id": "tvi",
-   "label": "TVI",
-   "cat": "sictvi",
-   "url": "https://tviplayer.iol.pt/direto/tvi",
-   "sub": "Em direto",
-   "fav": true
-  },
-  {
-   "id": "cnn-portugal",
-   "label": "CNN Portugal",
-   "cat": "sictvi",
-   "url": "https://tviplayer.iol.pt/direto/cnn",
-   "sub": "Notícias"
-  },
-  {
-   "id": "tvi-ficcao",
-   "label": "TVI Ficção",
-   "cat": "sictvi",
-   "url": "https://tviplayer.iol.pt/direto/tvificcao",
-   "sub": "Novelas"
-  },
-  {
-   "id": "tvi-reality",
-   "label": "TVI Reality",
-   "cat": "sictvi",
-   "url": "https://tviplayer.iol.pt/direto/tvireality",
-   "sub": "Reality"
-  },
-  {
-   "id": "v",
-   "label": "V+",
-   "cat": "sictvi",
-   "url": "https://tviplayer.iol.pt/direto/vmais",
-   "sub": "Em direto"
   },
   {
    "id": "lg-channels",
@@ -308,16 +376,6 @@
    ],
    "url": "https://www.kanopy.com/",
    "sub": "Requer biblioteca"
-  },
-  {
-   "id": "youtube",
-   "label": "YouTube",
-   "cat": "gratis",
-   "appId": "youtube.leanback.v4",
-   "match": [
-    "youtube"
-   ],
-   "fav": true
   },
   {
    "id": "hdmi-1",

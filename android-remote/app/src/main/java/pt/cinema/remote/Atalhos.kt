@@ -1,6 +1,7 @@
 package pt.cinema.remote
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -26,7 +27,10 @@ object Atalhos {
         val hueShift: Int,
     )
 
-    class Lista(val categorias: List<Categoria>, val itens: List<Item>)
+    class Lista(val categorias: List<Categoria>, val itens: List<Item>, val favOrder: List<String> = emptyList())
+
+    /** As tuas estrelas e a tua ordem (guardadas no telemóvel e enviadas para a TV). */
+    class Arrumacao(var favs: MutableList<String>?, val ordem: MutableMap<String, MutableList<String>>)
 
     /** Versão publicada no GitHub: muda quando o config.json do repositório muda. */
     const val REMOTE_URL = "https://raw.githubusercontent.com/lecxll/cinema-tv/main/tv-app/config.json"
@@ -51,7 +55,55 @@ object Atalhos {
                 hueShift = x.optInt("hueShift", 0),
             )
         }
-        return Lista(c, i)
+        val fo = o.optJSONArray("favOrder")
+        return Lista(c, i, if (fo == null) emptyList() else (0 until fo.length()).map { fo.getString(it) })
+    }
+
+    fun carregarArrumacao(context: Context): Arrumacao {
+        val s = context.getSharedPreferences("atalhos", Context.MODE_PRIVATE).getString("arrumacao", null)
+        val a = Arrumacao(null, mutableMapOf())
+        if (s != null) try {
+            val o = JSONObject(s)
+            o.optJSONArray("favs")?.let { f -> a.favs = (0 until f.length()).map { f.getString(it) }.toMutableList() }
+            val ord = o.optJSONObject("ordem")
+            if (ord != null) for (k in ord.keys()) {
+                val arr = ord.getJSONArray(k)
+                a.ordem[k] = (0 until arr.length()).map { arr.getString(it) }.toMutableList()
+            }
+        } catch (_: Exception) {}
+        return a
+    }
+
+    fun paraJson(a: Arrumacao, lista: Lista): JSONObject {
+        val ord = JSONObject()
+        for ((k, v) in a.ordem) ord.put(k, JSONArray(v))
+        return JSONObject().put("favs", JSONArray(favoritos(lista, a).map { it.id })).put("ordem", ord)
+    }
+
+    fun guardarArrumacao(context: Context, a: Arrumacao, lista: Lista) {
+        context.getSharedPreferences("atalhos", Context.MODE_PRIVATE).edit()
+            .putString("arrumacao", paraJson(a, lista).toString()).putBoolean("arrumacaoPorEnviar", true).apply()
+    }
+
+    /** Ids dos favoritos: os teus, ou (1.ª vez) os da lista de origem. */
+    fun idsFavoritos(lista: Lista, a: Arrumacao): MutableList<String> {
+        a.favs?.let { return it }
+        val base = (lista.favOrder + lista.itens.filter { it.fav }.map { it.id }).distinct().toMutableList()
+        a.favs = base
+        return base
+    }
+
+    fun favoritos(lista: Lista, a: Arrumacao): List<Item> {
+        val porId = lista.itens.associateBy { it.id }
+        return idsFavoritos(lista, a).mapNotNull { porId[it] }.filter { !it.hidden }
+    }
+
+    /** Cartões de uma categoria pela tua ordem; os novos vão para o fim. */
+    fun daCategoria(lista: Lista, a: Arrumacao, cat: String): List<Item> {
+        if (cat == "__fav") return favoritos(lista, a)
+        val todos = lista.itens.filter { it.cat == cat && !it.hidden }
+        val ordem = a.ordem[cat] ?: return todos
+        return todos.sortedBy { val k = ordem.indexOf(it.id); if (k < 0) 100000 + todos.indexOf(it) else k }
     }
 
     /** Lista guardada (ou a que vem dentro da app). */

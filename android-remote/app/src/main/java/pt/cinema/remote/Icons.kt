@@ -107,3 +107,51 @@ class BothIcon(stroke: Float) : LineIcon(stroke, 0xFFFFFFFF.toInt(), 24) {
     }
     override fun setColorFilter(colorFilter: ColorFilter?) { super.setColorFilter(colorFilter); fill.colorFilter = colorFilter }
 }
+
+/** Estrela do canto do cartão: cheia (favorito) ou só contorno. */
+class StarIcon(private val on: Boolean, ink: Int, density: Float) : Drawable() {
+    private val sizePx = (22 * density).toInt()
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xFFFFD34D.toInt() }
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND
+        strokeWidth = (if (on) 1.2f else 1.7f) * density
+        color = if (on) 0xFF5A3A00.toInt() else (ink and 0x00FFFFFF) or 0x99000000.toInt()
+    }
+    override fun getIntrinsicWidth() = sizePx
+    override fun getIntrinsicHeight() = sizePx
+    override fun draw(canvas: Canvas) {
+        val w = bounds.width().toFloat(); val cx = bounds.left + w / 2; val cy = bounds.top + w / 2 + w * 0.03f
+        val ro = w * 0.46f; val ri = ro * 0.45f
+        val p = Path()
+        for (k in 0 until 10) {
+            val r = if (k % 2 == 0) ro else ri
+            val a = Math.toRadians(-90.0 + k * 36.0)
+            val x = cx + (r * Math.cos(a)).toFloat(); val y = cy + (r * Math.sin(a)).toFloat()
+            if (k == 0) p.moveTo(x, y) else p.lineTo(x, y)
+        }
+        p.close()
+        if (on) canvas.drawPath(p, fill)
+        canvas.drawPath(p, edge)
+    }
+    override fun setAlpha(alpha: Int) { fill.alpha = alpha; edge.alpha = alpha }
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/** Lugar vazio a tracejado onde o cartão arrastado vai cair. */
+class DashedSlot(density: Float) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeWidth = 2 * density; color = 0x73FFFFFF
+        pathEffect = android.graphics.DashPathEffect(floatArrayOf(7 * density, 5 * density), 0f)
+    }
+    private val r = 18 * density
+    override fun draw(canvas: Canvas) {
+        val i = paint.strokeWidth / 2
+        canvas.drawRoundRect(RectF(bounds.left + i, bounds.top + i, bounds.right - i, bounds.bottom - i), r, r, paint)
+    }
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}

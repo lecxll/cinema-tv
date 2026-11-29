@@ -12,6 +12,8 @@ import android.os.Looper
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.content.ClipData
+import android.view.DragEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.view.Gravity
@@ -49,6 +51,28 @@ class MainActivity : Activity(), LgTv.Listener {
     private var lista: Atalhos.Lista? = null
     private var instaladas: List<LgTv.AppInfo>? = null
     private var catAtual = "__fav"
+    private lateinit var arrumacao: Atalhos.Arrumacao
+
+    // Arrastar cartões: id do cartão em movimento e a ordem enquanto se arrasta
+    private var dragId: String? = null
+    private var dragOrdem: MutableList<String>? = null
+    private var bordaDir = 0
+    private val virarPagina = object : Runnable {
+        override fun run() {
+            val id = dragId ?: return
+            val ordem = dragOrdem ?: return
+            val nova = page + bordaDir
+            if (nova < 0 || nova >= paginas()) return
+            // o cartão passa para o início (ou fim) da página seguinte (ou anterior)
+            val alvo = (if (bordaDir > 0) nova * perPage else nova * perPage + perPage - 1).coerceIn(0, ordem.size - 1)
+            ordem.remove(id); ordem.add(alvo, id)
+            page = nova
+            renderGrid()
+            grid.translationX = bordaDir * dp(60).toFloat(); grid.animate().translationX(0f).setDuration(180).start()
+            haptic(grid)
+            main.postDelayed(this, 900) // continua a virar se ficar encostado à borda
+        }
+    }
 
     private lateinit var root: FrameLayout
     private lateinit var statusDot: View
@@ -103,6 +127,7 @@ class MainActivity : Activity(), LgTv.Listener {
         setContentView(buildUi())
         ipField.setText(tv.ip)
         lista = Atalhos.carregar(this)
+        arrumacao = Atalhos.carregarArrumacao(this)
         renderChips(); renderGrid()
         showConnect(true)
         io.execute {
@@ -192,6 +217,7 @@ class MainActivity : Activity(), LgTv.Listener {
                 val mudou = id != nowAppId
                 if (mudou) forcedShortcuts = false
                 nowAppId = id
+                if (id == LgTv.CINEMA_APP_ID) enviarArrumacao()
                 if (tv.state == LgTv.State.CONNECTED) {
                     val noBrowser = id == BROWSER
                     val nome = instaladas?.firstOrNull { it.id == id }?.title
@@ -264,6 +290,7 @@ class MainActivity : Activity(), LgTv.Listener {
         dots = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, dp(16), 0, 0) }
         pageCol.addView(dots, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         pager.addView(pageCol, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        pager.setOnDragListener { _, e -> onDrag(e) }
         pager.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (bottom - top != oldBottom - oldTop) main.post { renderGrid() }
         }
@@ -412,8 +439,10 @@ class MainActivity : Activity(), LgTv.Listener {
 
     private fun itensDaCategoria(): List<Atalhos.Item> {
         val l = lista ?: return emptyList()
-        return if (catAtual == "__fav") l.itens.filter { it.fav && !it.hidden }
-        else l.itens.filter { it.cat == catAtual && !it.hidden }
+        val base = Atalhos.daCategoria(l, arrumacao, catAtual)
+        val ordem = dragOrdem ?: return base
+        val porId = base.associateBy { it.id }
+        return ordem.mapNotNull { porId[it] }
     }
 
     /** Quantos cartões cabem numa página (2 colunas, filas de TILE_H + 12). */
@@ -470,22 +499,142 @@ class MainActivity : Activity(), LgTv.Listener {
             val ink = Atalhos.tinta(h)
             val app = Atalhos.resolverApp(item, instaladas)
             val disponivel = app != null || item.url != null
+            val cellLp = GridLayout.LayoutParams().apply {
+                width = w; height = dp(TILE_H)
+                setMargins(if (i % 2 == 0) 0 else dp(12), if (i < 2) 0 else dp(12), 0, 0)
+            }
+            if (item.id == dragId) {
+                grid.addView(View(this).apply { background = DashedSlot(resources.displayMetrics.density); tag = item.id }, cellLp)
+                return@forEachIndexed
+            }
+            val cell = FrameLayout(this).apply { tag = item.id }
             val tile = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(16), dp(12), dp(12), dp(12))
+                setPadding(dp(16), dp(12), dp(34), dp(12))
                 background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF),
                     GradientDrawable(GradientDrawable.Orientation.TL_BR, Atalhos.gradiente(h)).apply {
                         cornerRadius = dp(18).toFloat(); setStroke(dp(1), 0x24FFFFFF)
                     }, null)
                 alpha = if (disponivel) 1f else 0.45f
                 setOnClickListener { haptic(it); abrir(item) }
+                setOnLongClickListener { comecarArrastar(cell, item); true }
             }
             tile.gravity = Gravity.CENTER_VERTICAL
             tile.addView(text(item.label, 18f, ink).apply { typeface = Typeface.DEFAULT_BOLD; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
-            grid.addView(tile, GridLayout.LayoutParams().apply {
-                width = w; height = dp(TILE_H)
-                setMargins(if (i % 2 == 0) 0 else dp(12), if (i < 2) 0 else dp(12), 0, 0)
-            })
+            cell.addView(tile, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            val eFav = lista?.let { Atalhos.idsFavoritos(it, arrumacao).contains(item.id) } ?: false
+            cell.addView(ImageView(this).apply {
+                setImageDrawable(StarIcon(eFav, ink, resources.displayMetrics.density))
+                scaleType = ImageView.ScaleType.CENTER
+                contentDescription = if (eFav) "Tirar ${item.label} dos favoritos" else "Pôr ${item.label} nos favoritos"
+                setOnClickListener { haptic(it); alternarFavorito(item) }
+            }, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END))
+            grid.addView(cell, cellLp)
+        }
+    }
+
+    // ---------------- Estrela e arrastar ----------------
+
+    /** Estrela acesa → entra nos Favoritos (no fim); apagada → sai. */
+    private fun alternarFavorito(item: Atalhos.Item) {
+        val l = lista ?: return
+        val favs = Atalhos.idsFavoritos(l, arrumacao)
+        val entra = !favs.contains(item.id)
+        if (entra) favs.add(item.id) else favs.remove(item.id)
+        Atalhos.guardarArrumacao(this, arrumacao, l)
+        Toast.makeText(this, if (entra) "${item.label} nos favoritos" else "${item.label} fora dos favoritos", Toast.LENGTH_SHORT).show()
+        renderGrid()
+        enviarArrumacao()
+    }
+
+    private fun comecarArrastar(cell: View, item: Atalhos.Item) {
+        dragOrdem = Atalhos.daCategoria(lista ?: return, arrumacao, catAtual).map { it.id }.toMutableList()
+        cell.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        dragId = item.id
+        if (!cell.startDragAndDrop(ClipData.newPlainText("atalho", item.id), View.DragShadowBuilder(cell), item.id, 0)) {
+            dragId = null; dragOrdem = null; return
+        }
+        statusText.text = "A mover ${item.label} · encosta à borda para mudar de página"
+        renderGrid()
+    }
+
+    /** Recebe o arrastar por cima da área dos cartões. */
+    private fun onDrag(e: DragEvent): Boolean {
+        val id = dragId
+        when (e.action) {
+            DragEvent.ACTION_DRAG_STARTED -> return id != null
+            DragEvent.ACTION_DRAG_LOCATION -> {
+                if (id == null) return true
+                val borda = dp(30)
+                val dir = when { e.x < borda -> -1; e.x > pager.width - borda -> 1; else -> 0 }
+                if (dir != bordaDir) {
+                    main.removeCallbacks(virarPagina); bordaDir = dir
+                    if (dir != 0) main.postDelayed(virarPagina, 550)
+                }
+                if (dir == 0) moverPara(e.x, e.y)
+            }
+            DragEvent.ACTION_DROP, DragEvent.ACTION_DRAG_ENDED -> if (id != null) acabarArrastar()
+        }
+        return true
+    }
+
+    /** Põe o cartão arrastado no lugar do cartão que está debaixo do dedo. */
+    private fun moverPara(x: Float, y: Float) {
+        val ordem = dragOrdem ?: return
+        val id = dragId ?: return
+        val pLoc = IntArray(2); pager.getLocationOnScreen(pLoc)
+        val c = IntArray(2)
+        for (k in 0 until grid.childCount) {
+            val v = grid.getChildAt(k)
+            val alvoId = v.tag as? String ?: continue
+            v.getLocationOnScreen(c)
+            val lx = x + pLoc[0] - c[0]; val ly = y + pLoc[1] - c[1]
+            if (lx >= 0 && ly >= 0 && lx < v.width && ly < v.height) {
+                if (alvoId == id) return
+                val de = ordem.indexOf(id); val para = ordem.indexOf(alvoId)
+                if (de < 0 || para < 0) return
+                ordem.removeAt(de); ordem.add(para, id)
+                v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                renderGrid()
+                return
+            }
+        }
+    }
+
+    private fun acabarArrastar() {
+        main.removeCallbacks(virarPagina); bordaDir = 0
+        val l = lista
+        val ordem = dragOrdem
+        dragId = null; dragOrdem = null
+        if (l != null && ordem != null) {
+            if (catAtual == "__fav") {
+                val favs = Atalhos.idsFavoritos(l, arrumacao)
+                val resto = favs.filter { it !in ordem } // escondidos continuam no fim
+                favs.clear(); favs.addAll(ordem + resto)
+            } else {
+                val resto = l.itens.filter { it.cat == catAtual && it.id !in ordem }.map { it.id }
+                arrumacao.ordem[catAtual] = (ordem + resto).toMutableList()
+            }
+            Atalhos.guardarArrumacao(this, arrumacao, l)
+            enviarArrumacao()
+        }
+        refreshNow()
+        renderGrid()
+    }
+
+    /**
+     * Envia as estrelas e a ordem para a TV — só quando o Cinema já está aberto na TV,
+     * para não interromper o que estás a ver. Fica guardado e segue mais tarde.
+     */
+    private fun enviarArrumacao() {
+        val prefs = getSharedPreferences("atalhos", MODE_PRIVATE)
+        if (!prefs.getBoolean("arrumacaoPorEnviar", false)) return
+        if (tv.state != LgTv.State.CONNECTED || nowAppId != LgTv.CINEMA_APP_ID) return
+        val l = lista ?: return
+        val j = Atalhos.paraJson(arrumacao, l)
+        val op = org.json.JSONObject().put("op", "layout").put("favs", j.getJSONArray("favs")).put("order", j.getJSONObject("ordem"))
+        tv.sendCinemaOps(org.json.JSONArray().put(op)) { ok, _ ->
+            if (ok) prefs.edit().putBoolean("arrumacaoPorEnviar", false).apply()
         }
     }
 

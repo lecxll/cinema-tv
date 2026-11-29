@@ -6,6 +6,7 @@
   var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 461, ESC: 27, BACKSPACE: 8 };
   var BROWSER = "com.webos.app.browser";
   var SELF_ID = "pt.cinema.home";
+  var CONFIG_REV = 3, OLD_DEFAULTS = ["skyshowtime"];
   var STORE = "cinema.data.v2", KNOWN = "cinema.known", FOCUS = "cinema.focus";
   var COLS = 4, LONG_PRESS_MS = 700;
   var isTV = typeof window.PalmServiceBridge !== "undefined";
@@ -71,9 +72,24 @@
   function loadData() {
     try {
       var s = localStorage.getItem(STORE);
-      if (s) { var d = JSON.parse(s); if (d && d.version === 2) return Promise.resolve(d); }
+      if (s) { var d = JSON.parse(s); if (d && d.version === 2 && (d.rev || 0) >= CONFIG_REV) return Promise.resolve(d); }
     } catch (e) {}
-    return getJSON("config.json").then(function (d) { delete d._comment; return d; });
+    return getJSON("config.json").then(function (d) {
+      delete d._comment;
+      // Lista antiga (antes das Subscrições/Canais): manter os atalhos que tu acrescentaste
+      try {
+        var old = d && s ? JSON.parse(s) : null;
+        if (old && old.items) {
+          var ids = {}; d.items.forEach(function (i) { ids[i.id] = 1; });
+          old.items.forEach(function (i) {
+            if (ids[i.id] || OLD_DEFAULTS.indexOf(i.id) >= 0) return;
+            if (!d.categories.some(function (c) { return c.id === i.cat; })) i.cat = "apps";
+            d.items.push(i);
+          });
+        }
+      } catch (e) {}
+      return d;
+    });
   }
 
   function loadCatalog() {
@@ -128,9 +144,20 @@
     if (S.cat >= cats.length) S.cat = cats.length - 1;
   }
 
+  /* Favoritos pela ordem escolhida (favOrder); os que faltarem vão para o fim. */
+  function favList() {
+    var order = S.data.favOrder || [], byId = {};
+    S.data.items.forEach(function (i) { byId[i.id] = i; });
+    var out = [];
+    order.forEach(function (id) { var i = byId[id]; if (i && i.fav && !i.hidden && out.indexOf(i) < 0) out.push(i); });
+    S.data.items.forEach(function (i) { if (i.fav && !i.hidden && out.indexOf(i) < 0) out.push(i); });
+    return out;
+  }
+  function syncFavOrder() { S.data.favOrder = favList().map(function (i) { return i.id; }); }
+
   function computeTiles() {
     var c = S.cats[S.cat], list;
-    if (c.id === "__fav") list = S.data.items.filter(function (i) { return i.fav && !i.hidden; });
+    if (c.id === "__fav") list = favList();
     else if (c.id === "__hidden") list = S.data.items.filter(function (i) { return i.hidden; });
     else list = S.data.items.filter(function (i) { return i.cat === c.id && !i.hidden; });
     var tiles = list.map(function (item) { return { item: item }; });
@@ -314,6 +341,12 @@
     var j = dir === "left" ? i - 1 : dir === "right" ? i + 1 : dir === "up" ? i - COLS : i + COLS;
     if (j < 0 || j >= n) return;
     var a = S.tiles[i].item, b = S.tiles[j].item, items = S.data.items;
+    if (catId === "__fav") {
+      syncFavOrder();
+      var fo = S.data.favOrder, fa = fo.indexOf(a.id), fb = fo.indexOf(b.id);
+      fo[fa] = b.id; fo[fb] = a.id;
+      S.tile[catId] = j; save(); return;
+    }
     var ia = items.indexOf(a), ib = items.indexOf(b);
     items[ia] = b; items[ib] = a;
     S.tile[catId] = j;
@@ -369,7 +402,7 @@
     return [
       { label: "Mover", hint: "setas mudam o lugar", act: function () { closeEdit(); S.zone = "move"; refresh(true); } },
       { label: "Mudar de categoria", hint: (catById(it.cat) || {}).title || "", act: function () { e.mode = "cats"; e.idx = 0; renderEdit(); } },
-      { label: it.fav ? "Tirar dos favoritos" : "Pôr nos favoritos", hint: "★", act: function () { it.fav = !it.fav; save(); closeEdit(); toast(it.fav ? "Nos favoritos" : "Fora dos favoritos"); refresh(); } },
+      { label: it.fav ? "Tirar dos favoritos" : "Pôr nos favoritos", hint: "★", act: function () { it.fav = !it.fav; syncFavOrder(); save(); closeEdit(); toast(it.fav ? "Nos favoritos" : "Fora dos favoritos"); refresh(); } },
       { label: "Mudar cor", hint: "próxima cor da roda", act: function () { it.hueShift = ((it.hueShift || 0) + 1) % 12; save(); refresh(true); } },
       { label: "Mudar nome", hint: "teclado da TV", act: function () { e.mode = "rename"; e.idx = 0; renderEdit(); } },
       { label: it.hidden ? "Mostrar" : "Esconder", hint: it.hidden ? "volta à categoria" : "não apaga", act: function () { it.hidden = !it.hidden; save(); closeEdit(); toast(it.hidden ? it.label + " escondido (está em Escondidos)" : it.label + " visível outra vez"); refresh(); } },
@@ -610,6 +643,23 @@
         var before = S.data.items.length;
         S.data.items = S.data.items.filter(function (i) { return !((op.remoteId && i.remoteId === op.remoteId) || (op.id && i.id === op.id)); });
         if (S.data.items.length < before) done.push("removido");
+      } else if (op.op === "layout") {
+        // Estrelas e ordem escolhidas no telemóvel
+        var favs = op.favs || [], order = op.order || {};
+        if (op.favs) S.data.items.forEach(function (i) { i.fav = favs.indexOf(i.id) >= 0; });
+        if (op.favs) S.data.favOrder = favs.slice();
+        Object.keys(order).forEach(function (cat) {
+          var ids = order[cat] || [];
+          var pos = S.data.items.map(function (i, k) { return i.cat === cat ? k : -1; }).filter(function (k) { return k >= 0; });
+          var group = pos.map(function (k) { return S.data.items[k]; });
+          var orig = group.slice();
+          group.sort(function (x, y) {
+            var a = ids.indexOf(x.id), b = ids.indexOf(y.id);
+            return (a < 0 ? 1e6 + orig.indexOf(x) : a) - (b < 0 ? 1e6 + orig.indexOf(y) : b);
+          });
+          pos.forEach(function (k, n) { S.data.items[k] = group[n]; });
+        });
+        done.push("favoritos e ordem");
       } else if (op.op === "replace" && op.data && op.data.version === 2) {
         S.data = op.data; done.push("lista completa");
       } else if (op.op === "reset") {
