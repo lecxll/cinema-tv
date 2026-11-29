@@ -38,6 +38,7 @@ class MainActivity : Activity(), LgTv.Listener {
 
     companion object {
         const val BROWSER = "com.webos.app.browser"
+        const val TILE_H = 76
         const val ATALHOS = 0; const val RATO = 1; const val TECLADO = 2; const val AMBOS = 3
     }
 
@@ -415,11 +416,11 @@ class MainActivity : Activity(), LgTv.Listener {
         else l.itens.filter { it.cat == catAtual && !it.hidden }
     }
 
-    /** Quantos cartões cabem numa página (2 colunas, filas de 96 + 12). */
+    /** Quantos cartões cabem numa página (2 colunas, filas de TILE_H + 12). */
     private fun calcPerPage(): Int {
         val h = pager.height - pager.paddingTop - pager.paddingBottom - dp(36) // espaço dos pontinhos
         if (h <= 0) return perPage
-        val rows = maxOf(1, (h + dp(12)) / (dp(96) + dp(12)))
+        val rows = maxOf(1, (h + dp(12)) / (dp(TILE_H) + dp(12)))
         return rows * 2
     }
 
@@ -471,7 +472,7 @@ class MainActivity : Activity(), LgTv.Listener {
             val disponivel = app != null || item.url != null
             val tile = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), dp(12), dp(12), dp(12))
+                setPadding(dp(16), dp(12), dp(12), dp(12))
                 background = RippleDrawable(ColorStateList.valueOf(0x40FFFFFF),
                     GradientDrawable(GradientDrawable.Orientation.TL_BR, Atalhos.gradiente(h)).apply {
                         cornerRadius = dp(18).toFloat(); setStroke(dp(1), 0x24FFFFFF)
@@ -479,19 +480,10 @@ class MainActivity : Activity(), LgTv.Listener {
                 alpha = if (disponivel) 1f else 0.45f
                 setOnClickListener { haptic(it); abrir(item) }
             }
-            val chip = TextView(this).apply {
-                text = Atalhos.iniciais(item.label)
-                textSize = 14f
-                typeface = Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                setTextColor(ink)
-                background = rounded(0x33FFFFFF, 10, 1, 0x4DFFFFFF)
-            }
-            tile.addView(chip, LinearLayout.LayoutParams(dp(34), dp(34)))
-            tile.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-            tile.addView(text(item.label, 17f, ink).apply { typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+            tile.gravity = Gravity.CENTER_VERTICAL
+            tile.addView(text(item.label, 18f, ink).apply { typeface = Typeface.DEFAULT_BOLD; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
             grid.addView(tile, GridLayout.LayoutParams().apply {
-                width = w; height = dp(96)
+                width = w; height = dp(TILE_H)
                 setMargins(if (i % 2 == 0) 0 else dp(12), if (i < 2) 0 else dp(12), 0, 0)
             })
         }
