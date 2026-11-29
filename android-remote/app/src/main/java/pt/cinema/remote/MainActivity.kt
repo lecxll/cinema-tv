@@ -637,7 +637,6 @@ class MainActivity : Activity(), LgTv.Listener {
         if (!cell.startDragAndDrop(ClipData.newPlainText("atalho", item.id), View.DragShadowBuilder(cell), item.id, 0)) {
             dragId = null; dragOrdem = null; return
         }
-        statusText.text = "A mover ${item.label} · encosta à borda para mudar de página"
         renderGrid()
     }
 
