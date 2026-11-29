@@ -95,7 +95,7 @@ async def main():
         check("OK abre a app Netflix", l and l.get("id")=="netflix", l)
 
         # Site (RTP1 em Diretos RTP) abre no browser
-        await pg.keyboard.press("ArrowLeft"); await press(pg,"ArrowDown",1); await pg.keyboard.press("ArrowRight")
+        await pg.keyboard.press("ArrowLeft"); await press(pg,"ArrowDown",2); await pg.keyboard.press("ArrowRight")
         cur = await st(pg, S+".cats["+S+".cat].id")
         await pg.evaluate("window.__cinema.state.tile.canais=0")
         await ok(pg)
@@ -141,7 +141,7 @@ async def main():
         # Mudar categoria → Grátis
         await okLong(pg); await pg.keyboard.press("ArrowDown"); await ok(pg)
         names = await st(pg, "Array.from(document.querySelectorAll('#editMenu .opt span:first-child')).map(x=>x.textContent)")
-        gi = names.index("Grátis")
+        gi = names.index("Sem subscrições")
         await press(pg,"ArrowDown",gi); await ok(pg)
         c = await st(pg, "window.__cinema.state.data.items.find(i=>i.id==='prime-video').cat")
         check("mudar de categoria", c=="gratis", c)
@@ -210,7 +210,7 @@ async def main():
         cnt = await st(pg, "window.__cinema.state.data.items.length")
         await pg.reload(); await pg.wait_for_function("window.__cinemaReady===true")
         cnt2 = await st(pg, "window.__cinema.state.data.items.length")
-        check("alterações ficam guardadas após reiniciar", cnt==cnt2 and cnt2>39, (cnt,cnt2))
+        check("alterações ficam guardadas após reiniciar", cnt==cnt2 and cnt2>33, (cnt,cnt2))
 
         # Voltar no menu e sair
         await pg.evaluate("(()=>{const S=window.__cinema.state;S.zone='grid';})()")
@@ -231,12 +231,16 @@ async def main():
         await pg.evaluate("""window.__cinema.applyRemote({cinema:{ops:[{op:'layout',lixo:[]}]}})""")
         h2 = await st(pg, "window.__cinema.state.data.items.find(i=>i.id==='tv-em-direto').hidden")
         check("Reciclagem do telemóvel esconde e recupera na TV", h1 is True and h2 is False, (h1,h2))
+        await pg.evaluate("""window.__cinema.applyRemote({cinema:{ops:[{op:'layout',cats:{'youtube':'canais'}}]}})""")
+        check("mudar de categoria a partir do telemóvel", (await st(pg, "window.__cinema.state.data.items.find(i=>i.id==='youtube').cat"))=='canais')
+        canais = await st(pg, "window.__cinema.state.data.items.filter(i=>i.cat==='canais'&&i.id!=='youtube').map(i=>i.label).join('|')")
+        check("Canais PT = TDT", canais=="RTP1|RTP2|SIC|TVI|RTP Notícias|RTP Memória|ARTV", canais)
         # Migração de uma lista antiga (com Streaming) mantém atalhos acrescentados
         await pg.evaluate("""localStorage.setItem('cinema.data.v2', JSON.stringify({version:2,categories:[{id:'streaming',title:'Streaming'}],items:[{id:'netflix',label:'Netflix',cat:'streaming'},{id:'filmin',label:'Filmin',cat:'streaming',url:'https://filmin.pt'}]}))""")
         await pg.reload(); await pg.wait_for_function("window.__cinemaReady===true"); await pg.wait_for_timeout(300)
         cats = await st(pg, "window.__cinema.state.data.categories.map(c=>c.title)")
         fil = await st(pg, "(window.__cinema.state.data.items.find(i=>i.id==='filmin')||{}).cat")
-        check("migração: novas categorias", cats==['Subscrições','Canais','Apps PT','Grátis','Sistema'], cats)
+        check("migração: novas categorias", cats==['Subscrições','Sem subscrições','Canais PT','Apps PT','Sistema'], cats)
         check("migração: Filmin acrescentado mantém-se (em Apps PT)", fil=='apps', fil)
         check("Subscrições: top 10 pela ordem", (await st(pg, "window.__cinema.state.data.items.filter(i=>i.cat==='subscricoes').map(i=>i.label).slice(0,10).join('|')"))=="Netflix|Prime Video|HBO Max|Disney+|Tencent Video|iQIYI|JioHotstar|Paramount+|Hulu|Peacock")
         check("sem erros de JavaScript", not errs, errs[:3])

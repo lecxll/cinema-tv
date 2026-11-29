@@ -30,7 +30,7 @@ object Atalhos {
     class Lista(val categorias: List<Categoria>, val itens: List<Item>, val favOrder: List<String> = emptyList())
 
     /** As tuas estrelas e a tua ordem (guardadas no telemóvel e enviadas para a TV). */
-    class Arrumacao(var favs: MutableList<String>?, val ordem: MutableMap<String, MutableList<String>>, val lixo: MutableList<String> = mutableListOf())
+    class Arrumacao(var favs: MutableList<String>?, val ordem: MutableMap<String, MutableList<String>>, val lixo: MutableList<String> = mutableListOf(), val cats: MutableMap<String, String> = mutableMapOf())
 
     /** Versão publicada no GitHub: muda quando o config.json do repositório muda. */
     const val REMOTE_URL = "https://raw.githubusercontent.com/lecxll/cinema-tv/main/tv-app/config.json"
@@ -65,6 +65,7 @@ object Atalhos {
         if (s != null) try {
             val o = JSONObject(s)
             o.optJSONArray("favs")?.let { f -> a.favs = (0 until f.length()).map { f.getString(it) }.toMutableList() }
+            o.optJSONObject("cats")?.let { c -> for (k in c.keys()) a.cats[k] = c.getString(k) }
             o.optJSONArray("lixo")?.let { f -> for (k in 0 until f.length()) a.lixo.add(f.getString(k)) }
             val ord = o.optJSONObject("ordem")
             if (ord != null) for (k in ord.keys()) {
@@ -78,7 +79,7 @@ object Atalhos {
     fun paraJson(a: Arrumacao, lista: Lista): JSONObject {
         val ord = JSONObject()
         for ((k, v) in a.ordem) ord.put(k, JSONArray(v))
-        return JSONObject().put("favs", JSONArray(favoritos(lista, a).map { it.id })).put("ordem", ord).put("lixo", JSONArray(a.lixo))
+        return JSONObject().put("favs", JSONArray(favoritos(lista, a).map { it.id })).put("ordem", ord).put("lixo", JSONArray(a.lixo)).put("cats", JSONObject(a.cats as Map<*, *>))
     }
 
     fun guardarArrumacao(context: Context, a: Arrumacao, lista: Lista) {
@@ -94,6 +95,9 @@ object Atalhos {
         return base
     }
 
+    /** Categoria do cartão: a que escolheste ao arrastar, ou a de origem. */
+    fun catDe(item: Item, a: Arrumacao): String = a.cats[item.id] ?: item.cat
+
     fun favoritos(lista: Lista, a: Arrumacao): List<Item> {
         val porId = lista.itens.associateBy { it.id }
         return idsFavoritos(lista, a).mapNotNull { porId[it] }.filter { !it.hidden && it.id !in a.lixo }
@@ -103,7 +107,7 @@ object Atalhos {
     fun daCategoria(lista: Lista, a: Arrumacao, cat: String): List<Item> {
         if (cat == "__fav") return favoritos(lista, a)
         if (cat == "__lixo") { val porId = lista.itens.associateBy { it.id }; return a.lixo.mapNotNull { porId[it] } }
-        val todos = lista.itens.filter { it.cat == cat && !it.hidden && it.id !in a.lixo }
+        val todos = lista.itens.filter { catDe(it, a) == cat && !it.hidden && it.id !in a.lixo }
         val ordem = a.ordem[cat] ?: return todos
         return todos.sortedBy { val k = ordem.indexOf(it.id); if (k < 0) 100000 + todos.indexOf(it) else k }
     }

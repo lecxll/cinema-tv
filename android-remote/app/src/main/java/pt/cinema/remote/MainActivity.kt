@@ -292,6 +292,7 @@ class MainActivity : Activity(), LgTv.Listener {
         pageCol.addView(dots, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         pager.addView(pageCol, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         pager.setOnDragListener { _, e -> onDrag(e) }
+        chipScroll.setOnDragListener { _, e -> onDragChips(e) }
         pager.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (bottom - top != oldBottom - oldTop) main.post { renderGrid() }
         }
@@ -435,6 +436,7 @@ class MainActivity : Activity(), LgTv.Listener {
                     compoundDrawablePadding = dp(8)
                 }
                 setOnClickListener { haptic(it); lixoAlvo = null; catAtual = c.id; page = 0; renderChips(); renderGrid() }
+                tag = c.id
             }
             chips.addView(chip)
         }
@@ -612,7 +614,7 @@ class MainActivity : Activity(), LgTv.Listener {
         val l = lista ?: return
         arrumacao.lixo.remove(item.id)
         Atalhos.guardarArrumacao(this, arrumacao, l)
-        val cat = l.categorias.firstOrNull { it.id == item.cat }?.titulo ?: ""
+        val cat = l.categorias.firstOrNull { it.id == Atalhos.catDe(item, arrumacao) }?.titulo ?: ""
         Toast.makeText(this, "${item.label} voltou para $cat", Toast.LENGTH_SHORT).show()
         if (arrumacao.lixo.none { id -> l.itens.any { it.id == id } }) { catAtual = "__fav"; page = 0 }
         renderChips(); renderGrid(); enviarArrumacao()
@@ -660,6 +662,74 @@ class MainActivity : Activity(), LgTv.Listener {
         return true
     }
 
+    /** Arrastar por cima das categorias: a categoria debaixo do dedo cresce; largar muda o cartão para lá. */
+    private fun onDragChips(e: DragEvent): Boolean {
+        when (e.action) {
+            DragEvent.ACTION_DRAG_STARTED -> return dragId != null
+            DragEvent.ACTION_DRAG_LOCATION -> {
+                val margem = dp(36)
+                if (e.x < margem) chipScroll.smoothScrollBy(-dp(40), 0)
+                else if (e.x > chipScroll.width - margem) chipScroll.smoothScrollBy(dp(40), 0)
+                destacarChip(chipEm(e.x))
+            }
+            DragEvent.ACTION_DRAG_EXITED, DragEvent.ACTION_DRAG_ENDED -> destacarChip(null)
+            DragEvent.ACTION_DROP -> { val c = chipEm(e.x); destacarChip(null); if (c != null) largarEmCategoria(c); return c != null }
+        }
+        return true
+    }
+
+    private fun chipEm(x: Float): String? {
+        val s = IntArray(2); chipScroll.getLocationOnScreen(s)
+        val c = IntArray(2)
+        for (k in 0 until chips.childCount) {
+            val v = chips.getChildAt(k)
+            val id = v.tag as? String ?: continue
+            v.getLocationOnScreen(c)
+            val lx = x + s[0] - c[0]
+            if (lx >= 0 && lx < v.width) return id
+        }
+        return null
+    }
+
+    private fun destacarChip(id: String?) {
+        for (k in 0 until chips.childCount) {
+            val v = chips.getChildAt(k)
+            val on = id != null && v.tag == id && id != catAtual
+            val alvo = if (on) 1.15f else 1f
+            if (v.scaleX != alvo) v.animate().scaleX(alvo).scaleY(alvo).setDuration(90).start()
+        }
+    }
+
+    /** Largar um cartão numa categoria de cima. */
+    private fun largarEmCategoria(destino: String) {
+        val id = dragId ?: return
+        val l = lista ?: return
+        val item = l.itens.firstOrNull { it.id == id } ?: return
+        if (destino == catAtual) return
+        val titulo = categoriasVisiveis().firstOrNull { it.id == destino }?.titulo ?: ""
+        when (destino) {
+            "__fav" -> {
+                val favs = Atalhos.idsFavoritos(l, arrumacao)
+                if (id !in favs) favs.add(id)
+                Toast.makeText(this, "${item.label} nos favoritos", Toast.LENGTH_SHORT).show()
+            }
+            "__lixo" -> {
+                if (id !in arrumacao.lixo) arrumacao.lixo.add(id)
+                dragOrdem?.remove(id)
+                Toast.makeText(this, "${item.label} foi para a Reciclagem", Toast.LENGTH_SHORT).show()
+            }
+            else -> {
+                if (destino == item.cat) arrumacao.cats.remove(id) else arrumacao.cats[id] = destino
+                arrumacao.ordem[destino]?.let { o -> o.remove(id); o.add(id) }
+                if (catAtual != "__fav") dragOrdem?.remove(id)
+                Toast.makeText(this, "${item.label} → $titulo", Toast.LENGTH_SHORT).show()
+            }
+        }
+        haptic(chips)
+        Atalhos.guardarArrumacao(this, arrumacao, l)
+        renderChips()
+    }
+
     /** Põe o cartão arrastado no lugar do cartão que está debaixo do dedo. */
     private fun moverPara(x: Float, y: Float) {
         val ordem = dragOrdem ?: return
@@ -694,7 +764,7 @@ class MainActivity : Activity(), LgTv.Listener {
                 val resto = favs.filter { it !in ordem } // escondidos continuam no fim
                 favs.clear(); favs.addAll(ordem + resto)
             } else {
-                val resto = l.itens.filter { it.cat == catAtual && it.id !in ordem }.map { it.id }
+                val resto = l.itens.filter { Atalhos.catDe(it, arrumacao) == catAtual && it.id !in ordem }.map { it.id }
                 arrumacao.ordem[catAtual] = (ordem + resto).toMutableList()
             }
             Atalhos.guardarArrumacao(this, arrumacao, l)
@@ -714,7 +784,7 @@ class MainActivity : Activity(), LgTv.Listener {
         if (tv.state != LgTv.State.CONNECTED || nowAppId != LgTv.CINEMA_APP_ID) return
         val l = lista ?: return
         val j = Atalhos.paraJson(arrumacao, l)
-        val op = org.json.JSONObject().put("op", "layout").put("favs", j.getJSONArray("favs")).put("order", j.getJSONObject("ordem")).put("lixo", j.getJSONArray("lixo"))
+        val op = org.json.JSONObject().put("op", "layout").put("favs", j.getJSONArray("favs")).put("order", j.getJSONObject("ordem")).put("lixo", j.getJSONArray("lixo")).put("cats", j.getJSONObject("cats"))
         tv.sendCinemaOps(org.json.JSONArray().put(op)) { ok, _ ->
             if (ok) prefs.edit().putBoolean("arrumacaoPorEnviar", false).apply()
         }

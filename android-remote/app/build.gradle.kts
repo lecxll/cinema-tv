@@ -11,8 +11,8 @@ android {
         applicationId = "pt.cinema.remote"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "2.6.1"
+        versionCode = 11
+        versionName = "2.7"
     }
 
     // Chave de assinatura fixa (só para uso pessoal), para que cada nova versão

@@ -6,7 +6,7 @@
   var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 461, ESC: 27, BACKSPACE: 8 };
   var BROWSER = "com.webos.app.browser";
   var SELF_ID = "pt.cinema.home";
-  var CONFIG_REV = 3, OLD_DEFAULTS = ["skyshowtime"];
+  var CONFIG_REV = 4, OLD_DEFAULTS = ["cnn-portugal", "kanopy", "pluto-tv", "rtp-acores", "rtp-africa", "rtp-madeira", "rtp-mundo", "skyshowtime", "tvi-ficcao", "tvi-reality", "v", "zig-zag"];
   var STORE = "cinema.data.v2", KNOWN = "cinema.known", FOCUS = "cinema.focus";
   var COLS = 4, LONG_PRESS_MS = 700;
   var isTV = typeof window.PalmServiceBridge !== "undefined";
@@ -668,6 +668,10 @@
           });
           S.data.phoneLixo = op.lixo.slice();
         }
+        if (op.cats) Object.keys(op.cats).forEach(function (id) {
+          var it = S.data.items.filter(function (i) { return i.id === id; })[0];
+          if (it && catById(op.cats[id])) it.cat = op.cats[id];
+        });
         done.push("favoritos e ordem");
       } else if (op.op === "replace" && op.data && op.data.version === 2) {
         S.data = op.data; done.push("lista completa");

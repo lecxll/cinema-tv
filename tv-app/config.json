@@ -1,23 +1,23 @@
 {
  "_comment": "Atalhos de origem do Cinema. Depois da 1.ª utilização, os atalhos passam a ser geridos na própria TV (OK longo = editar) e pela app Cinema Remote. 'appId' = app do webOS; 'match' = nomes para encontrar a app instalada; 'url' = site aberto no browser da TV quando não há app. 'favOrder' = ordem dos Favoritos; a app do telemóvel guarda a tua ordem e as tuas estrelas e envia-as para a TV.",
  "version": 2,
- "rev": 3,
+ "rev": 4,
  "categories": [
   {
    "id": "subscricoes",
    "title": "Subscrições"
   },
   {
+   "id": "gratis",
+   "title": "Sem subscrições"
+  },
+  {
    "id": "canais",
-   "title": "Canais"
+   "title": "Canais PT"
   },
   {
    "id": "apps",
    "title": "Apps PT"
-  },
-  {
-   "id": "gratis",
-   "title": "Grátis"
   },
   {
    "id": "sistema",
@@ -32,7 +32,6 @@
   "youtube",
   "disney",
   "rtp-memoria",
-  "cnn-portugal",
   "tv-em-direto",
   "prime-video"
  ],
@@ -174,14 +173,6 @@
    "fav": true
   },
   {
-   "id": "cnn-portugal",
-   "label": "CNN Portugal",
-   "cat": "canais",
-   "url": "https://tviplayer.iol.pt/direto/cnn",
-   "sub": "Notícias",
-   "fav": true
-  },
-  {
    "id": "rtp-noticias",
    "label": "RTP Notícias",
    "cat": "canais",
@@ -197,60 +188,56 @@
    "fav": true
   },
   {
-   "id": "tvi-ficcao",
-   "label": "TVI Ficção",
-   "cat": "canais",
-   "url": "https://tviplayer.iol.pt/direto/tvificcao",
-   "sub": "Novelas"
+   "id": "artv",
+   "label": "ARTV",
+   "url": "https://canal.parlamento.pt/",
+   "sub": "Canal Parlamento",
+   "match": [
+    "artv",
+    "canal parlamento"
+   ],
+   "cat": "canais"
   },
   {
-   "id": "tvi-reality",
-   "label": "TVI Reality",
-   "cat": "canais",
-   "url": "https://tviplayer.iol.pt/direto/tvireality",
-   "sub": "Reality"
+   "id": "lg-channels",
+   "label": "LG Channels",
+   "cat": "gratis",
+   "appId": "com.webos.app.lgchannels",
+   "match": [
+    "lg channels"
+   ],
+   "sub": "Canais grátis"
   },
   {
-   "id": "v",
-   "label": "V+",
-   "cat": "canais",
-   "url": "https://tviplayer.iol.pt/direto/vmais",
-   "sub": "Em direto"
+   "id": "rakuten-tv",
+   "label": "Rakuten TV",
+   "cat": "gratis",
+   "match": [
+    "rakuten tv",
+    "rakuten"
+   ],
+   "url": "https://www.rakuten.tv/pt",
+   "sub": "Separador Grátis"
   },
   {
-   "id": "rtp-acores",
-   "label": "RTP Açores",
-   "cat": "canais",
-   "url": "https://www.rtp.pt/play/direto/rtpacores",
-   "sub": "Em direto"
+   "id": "plex",
+   "label": "Plex",
+   "cat": "gratis",
+   "match": [
+    "plex"
+   ],
+   "url": "https://watch.plex.tv/pt",
+   "sub": "TV ao vivo"
   },
   {
-   "id": "rtp-madeira",
-   "label": "RTP Madeira",
-   "cat": "canais",
-   "url": "https://www.rtp.pt/play/direto/rtpmadeira",
-   "sub": "Em direto"
-  },
-  {
-   "id": "rtp-africa",
-   "label": "RTP África",
-   "cat": "canais",
-   "url": "https://www.rtp.pt/play/direto/rtpafrica",
-   "sub": "Em direto"
-  },
-  {
-   "id": "rtp-mundo",
-   "label": "RTP Mundo",
-   "cat": "canais",
-   "url": "https://www.rtp.pt/play/direto/rtpmundo",
-   "sub": "Em direto"
-  },
-  {
-   "id": "zig-zag",
-   "label": "Zig Zag",
-   "cat": "canais",
-   "url": "https://www.rtp.pt/play/zigzag/direto/tv",
-   "sub": "Infantil"
+   "id": "youtube",
+   "label": "YouTube",
+   "cat": "gratis",
+   "appId": "youtube.leanback.v4",
+   "match": [
+    "youtube"
+   ],
+   "fav": true
   },
   {
    "id": "tv-em-direto",
@@ -314,68 +301,6 @@
     "meo"
    ],
    "sub": "Clientes MEO"
-  },
-  {
-   "id": "youtube",
-   "label": "YouTube",
-   "cat": "gratis",
-   "appId": "youtube.leanback.v4",
-   "match": [
-    "youtube"
-   ],
-   "fav": true
-  },
-  {
-   "id": "lg-channels",
-   "label": "LG Channels",
-   "cat": "gratis",
-   "appId": "com.webos.app.lgchannels",
-   "match": [
-    "lg channels"
-   ],
-   "sub": "Canais grátis"
-  },
-  {
-   "id": "rakuten-tv",
-   "label": "Rakuten TV",
-   "cat": "gratis",
-   "match": [
-    "rakuten tv",
-    "rakuten"
-   ],
-   "url": "https://www.rakuten.tv/pt",
-   "sub": "Separador Grátis"
-  },
-  {
-   "id": "plex",
-   "label": "Plex",
-   "cat": "gratis",
-   "match": [
-    "plex"
-   ],
-   "url": "https://watch.plex.tv/pt",
-   "sub": "TV ao vivo"
-  },
-  {
-   "id": "pluto-tv",
-   "label": "Pluto TV",
-   "cat": "gratis",
-   "match": [
-    "pluto tv",
-    "pluto"
-   ],
-   "url": "https://pluto.tv/",
-   "sub": "A confirmar em PT"
-  },
-  {
-   "id": "kanopy",
-   "label": "Kanopy",
-   "cat": "gratis",
-   "match": [
-    "kanopy"
-   ],
-   "url": "https://www.kanopy.com/",
-   "sub": "Requer biblioteca"
   },
   {
    "id": "hdmi-1",
