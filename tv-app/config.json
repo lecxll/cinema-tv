@@ -1,7 +1,7 @@
 {
  "_comment": "Atalhos de origem do Cinema. Depois da 1.ª utilização, os atalhos passam a ser geridos na própria TV (OK longo = editar) e pela app Cinema Remote. 'appId' = app do webOS; 'match' = nomes para encontrar a app instalada; 'url' = site aberto no browser da TV quando não há app. 'favOrder' = ordem dos Favoritos; a app do telemóvel guarda a tua ordem e as tuas estrelas e envia-as para a TV.",
  "version": 2,
- "rev": 5,
+ "rev": 6,
  "categories": [
   {
    "id": "subscricoes",
@@ -286,10 +286,7 @@
    "id": "nos-tv",
    "label": "NOS TV",
    "cat": "apps",
-   "match": [
-    "nos tv"
-   ],
-   "url": "https://login.nos.pt/",
+   "url": "https://nostv.pt/",
    "sub": "Clientes NOS"
   },
   {

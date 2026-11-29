@@ -17,7 +17,7 @@ O GitHub compila as duas sozinho. Tu só descarregas e instalas. Custo: zero.
 2. Cria um repositório novo chamado `cinema-tv` (pode ser privado).
 3. Envia todos os ficheiros desta pasta (incluindo a pasta escondida `.github`). O mais simples é usar o [GitHub Desktop](https://desktop.github.com): *File → Add local repository*, depois *Publish*.
 4. No repositório, abre o separador **Actions**. Se pedir, carrega em *Enable workflows*. O workflow **Compilar apps** corre sozinho (cerca de 5 min).
-5. No fim, aparece em **Releases → Última versão** o `CinemaRemote.apk` (Android) e o `pt.cinema.home_2.2.0_all.ipk` (TV).
+5. No fim, aparece em **Releases → Última versão** o `CinemaRemote.apk` (Android) e o `pt.cinema.home_2.2.1_all.ipk` (TV).
 
 ## 2. Instalar a app na TV
 
