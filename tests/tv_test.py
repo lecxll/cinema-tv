@@ -226,6 +226,11 @@ async def main():
         check("favoritos na ordem do telemóvel", favs==['sic','tvi','hulu'], favs)
         sub = await st(pg, "window.__cinema.state.data.items.filter(i=>i.cat==='subscricoes').map(i=>i.id).slice(0,2)")
         check("ordem das Subscrições vinda do telemóvel", sub==['peacock','hbo-max'], sub)
+        await pg.evaluate("""window.__cinema.applyRemote({cinema:{ops:[{op:'layout',lixo:['tv-em-direto']}]}})""")
+        h1 = await st(pg, "window.__cinema.state.data.items.find(i=>i.id==='tv-em-direto').hidden")
+        await pg.evaluate("""window.__cinema.applyRemote({cinema:{ops:[{op:'layout',lixo:[]}]}})""")
+        h2 = await st(pg, "window.__cinema.state.data.items.find(i=>i.id==='tv-em-direto').hidden")
+        check("Reciclagem do telemóvel esconde e recupera na TV", h1 is True and h2 is False, (h1,h2))
         # Migração de uma lista antiga (com Streaming) mantém atalhos acrescentados
         await pg.evaluate("""localStorage.setItem('cinema.data.v2', JSON.stringify({version:2,categories:[{id:'streaming',title:'Streaming'}],items:[{id:'netflix',label:'Netflix',cat:'streaming'},{id:'filmin',label:'Filmin',cat:'streaming',url:'https://filmin.pt'}]}))""")
         await pg.reload(); await pg.wait_for_function("window.__cinemaReady===true"); await pg.wait_for_timeout(300)

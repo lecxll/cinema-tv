@@ -659,6 +659,15 @@
           });
           pos.forEach(function (k, n) { S.data.items[k] = group[n]; });
         });
+        if (op.lixo) {
+          // Reciclagem do telemóvel: escondidos na TV; os recuperados voltam a aparecer
+          var antes = S.data.phoneLixo || [];
+          S.data.items.forEach(function (i) {
+            if (op.lixo.indexOf(i.id) >= 0) i.hidden = true;
+            else if (antes.indexOf(i.id) >= 0) i.hidden = false;
+          });
+          S.data.phoneLixo = op.lixo.slice();
+        }
         done.push("favoritos e ordem");
       } else if (op.op === "replace" && op.data && op.data.version === 2) {
         S.data = op.data; done.push("lista completa");

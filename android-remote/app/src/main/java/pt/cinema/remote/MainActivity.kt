@@ -55,6 +55,7 @@ class MainActivity : Activity(), LgTv.Listener {
 
     // Arrastar cartões: id do cartão em movimento e a ordem enquanto se arrasta
     private var dragId: String? = null
+    private var lixoAlvo: String? = null   // cartão que mostra o caixote (depois de 4 s premido)
     private var dragOrdem: MutableList<String>? = null
     private var bordaDir = 0
     private val virarPagina = object : Runnable {
@@ -408,7 +409,9 @@ class MainActivity : Activity(), LgTv.Listener {
 
     private fun categoriasVisiveis(): List<Atalhos.Categoria> {
         val l = lista ?: return emptyList()
-        return listOf(Atalhos.Categoria("__fav", "★ Favoritos")) + l.categorias
+        val lixo = arrumacao.lixo.count { id -> l.itens.any { it.id == id } }
+        return listOf(Atalhos.Categoria("__fav", "★ Favoritos")) + l.categorias +
+            (if (lixo > 0) listOf(Atalhos.Categoria("__lixo", "Reciclagem ($lixo)")) else emptyList())
     }
 
     private fun renderChips() {
@@ -431,7 +434,7 @@ class MainActivity : Activity(), LgTv.Listener {
                     setCompoundDrawablesRelativeWithIntrinsicBounds(Dot(Atalhos.hsl(h, 85, 55), dp(8)), null, null, null)
                     compoundDrawablePadding = dp(8)
                 }
-                setOnClickListener { haptic(it); catAtual = c.id; page = 0; renderChips(); renderGrid() }
+                setOnClickListener { haptic(it); lixoAlvo = null; catAtual = c.id; page = 0; renderChips(); renderGrid() }
             }
             chips.addView(chip)
         }
@@ -516,24 +519,104 @@ class MainActivity : Activity(), LgTv.Listener {
                         cornerRadius = dp(18).toFloat(); setStroke(dp(1), 0x24FFFFFF)
                     }, null)
                 alpha = if (disponivel) 1f else 0.45f
-                setOnClickListener { haptic(it); abrir(item) }
-                setOnLongClickListener { comecarArrastar(cell, item); true }
             }
+            ligarToques(tile, cell, item)
             tile.gravity = Gravity.CENTER_VERTICAL
             tile.addView(text(item.label, 18f, ink).apply { typeface = Typeface.DEFAULT_BOLD; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
             cell.addView(tile, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            val eFav = lista?.let { Atalhos.idsFavoritos(it, arrumacao).contains(item.id) } ?: false
-            cell.addView(ImageView(this).apply {
-                setImageDrawable(StarIcon(eFav, ink, resources.displayMetrics.density))
-                scaleType = ImageView.ScaleType.CENTER
-                contentDescription = if (eFav) "Tirar ${item.label} dos favoritos" else "Pôr ${item.label} nos favoritos"
-                setOnClickListener { haptic(it); alternarFavorito(item) }
-            }, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END))
+            val dens = resources.displayMetrics.density
+            val canto = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER }
+            when {
+                catAtual == "__lixo" -> canto.apply {
+                    setImageDrawable(RestoreIcon(ink, dens))
+                    contentDescription = "Recuperar ${item.label}"
+                    setOnClickListener { haptic(it); recuperar(item) }
+                }
+                item.id == lixoAlvo -> canto.apply {
+                    setImageDrawable(TrashIcon(ink, dens))
+                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x33000000) }
+                    contentDescription = "Mandar ${item.label} para a Reciclagem"
+                    setOnClickListener { haptic(it); paraReciclagem(item) }
+                }
+                else -> canto.apply {
+                    val eFav = lista?.let { Atalhos.idsFavoritos(it, arrumacao).contains(item.id) } ?: false
+                    setImageDrawable(StarIcon(eFav, ink, dens))
+                    contentDescription = if (eFav) "Tirar ${item.label} dos favoritos" else "Pôr ${item.label} nos favoritos"
+                    setOnClickListener { haptic(it); lixoAlvo = null; alternarFavorito(item) }
+                }
+            }
+            cell.addView(canto, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END).apply { setMargins(0, dp(2), dp(2), 0) })
             grid.addView(cell, cellLp)
         }
     }
 
-    // ---------------- Estrela e arrastar ----------------
+    // ---------------- Estrela, arrastar e Reciclagem ----------------
+
+    /**
+     * Toque curto abre; premir e mexer arrasta; premir 4 s parado mostra o caixote do lixo.
+     */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun ligarToques(tile: View, cell: View, item: Atalhos.Item) {
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        var x0 = 0f; var y0 = 0f; var armado = false; var mexeu = false
+        val armar = Runnable { armado = true; tile.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); tile.parent?.requestDisallowInterceptTouchEvent(true) }
+        val caixote = Runnable {
+            if (catAtual == "__lixo") return@Runnable
+            tile.isPressed = false
+            lixoAlvo = item.id
+            tile.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            statusText.text = "Toca no caixote para mandar ${item.label} para a Reciclagem"
+            renderGrid()
+        }
+        tile.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    x0 = e.rawX; y0 = e.rawY; armado = false; mexeu = false
+                    if (lixoAlvo != null && lixoAlvo != item.id) { lixoAlvo = null; renderGrid(); return@setOnTouchListener false }
+                    v.isPressed = true
+                    main.postDelayed(armar, 450); main.postDelayed(caixote, 4000)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val longe = kotlin.math.abs(e.rawX - x0) > slop || kotlin.math.abs(e.rawY - y0) > slop
+                    if (longe && !mexeu) {
+                        mexeu = true
+                        main.removeCallbacks(armar); main.removeCallbacks(caixote); v.isPressed = false
+                        if (armado && catAtual != "__lixo") { lixoAlvo = null; comecarArrastar(cell, item) }
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    main.removeCallbacks(armar); main.removeCallbacks(caixote); v.isPressed = false
+                    if (!armado && !mexeu) {
+                        haptic(v)
+                        if (lixoAlvo == item.id) { lixoAlvo = null; renderGrid() }
+                        else if (catAtual == "__lixo") Toast.makeText(this, "Toca em ↺ para recuperar ${item.label}", Toast.LENGTH_SHORT).show()
+                        else abrir(item)
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> { main.removeCallbacks(armar); main.removeCallbacks(caixote); v.isPressed = false }
+            }
+            true
+        }
+    }
+
+    private fun paraReciclagem(item: Atalhos.Item) {
+        val l = lista ?: return
+        lixoAlvo = null
+        if (item.id !in arrumacao.lixo) arrumacao.lixo.add(item.id)
+        Atalhos.guardarArrumacao(this, arrumacao, l)
+        Toast.makeText(this, "${item.label} foi para a Reciclagem", Toast.LENGTH_SHORT).show()
+        refreshNow(); renderChips(); renderGrid(); enviarArrumacao()
+    }
+
+    private fun recuperar(item: Atalhos.Item) {
+        val l = lista ?: return
+        arrumacao.lixo.remove(item.id)
+        Atalhos.guardarArrumacao(this, arrumacao, l)
+        val cat = l.categorias.firstOrNull { it.id == item.cat }?.titulo ?: ""
+        Toast.makeText(this, "${item.label} voltou para $cat", Toast.LENGTH_SHORT).show()
+        if (arrumacao.lixo.none { id -> l.itens.any { it.id == id } }) { catAtual = "__fav"; page = 0 }
+        renderChips(); renderGrid(); enviarArrumacao()
+    }
 
     /** Estrela acesa → entra nos Favoritos (no fim); apagada → sai. */
     private fun alternarFavorito(item: Atalhos.Item) {
@@ -632,7 +715,7 @@ class MainActivity : Activity(), LgTv.Listener {
         if (tv.state != LgTv.State.CONNECTED || nowAppId != LgTv.CINEMA_APP_ID) return
         val l = lista ?: return
         val j = Atalhos.paraJson(arrumacao, l)
-        val op = org.json.JSONObject().put("op", "layout").put("favs", j.getJSONArray("favs")).put("order", j.getJSONObject("ordem"))
+        val op = org.json.JSONObject().put("op", "layout").put("favs", j.getJSONArray("favs")).put("order", j.getJSONObject("ordem")).put("lixo", j.getJSONArray("lixo"))
         tv.sendCinemaOps(org.json.JSONArray().put(op)) { ok, _ ->
             if (ok) prefs.edit().putBoolean("arrumacaoPorEnviar", false).apply()
         }

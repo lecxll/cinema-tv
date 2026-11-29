@@ -117,4 +117,5 @@ python3 tests/tv_test.py
 - **Estrela** no canto de cada cartão: acesa = está nos Favoritos; toca outra vez para tirar.
 - **Toque longo e arrasta** para mudar a ordem, em qualquer categoria. Encosta o cartão à borda para o passar para a página seguinte ou anterior.
 - As estrelas e a ordem ficam no telemóvel e seguem para a TV da próxima vez que o Cinema estiver aberto na TV (assim nunca interrompe o que estás a ver).
+- **Premir 4 segundos** (sem mexer) num cartão: a estrela passa a caixote do lixo; toca no caixote e o cartão vai para a **Reciclagem**. Lá dentro, toca em ↺ para o recuperar.
 - Categorias: Favoritos · Subscrições · Canais · Apps PT · Grátis · Sistema.

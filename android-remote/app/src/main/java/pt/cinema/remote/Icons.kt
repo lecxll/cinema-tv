@@ -155,3 +155,38 @@ class DashedSlot(density: Float) : Drawable() {
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
+
+/** Caixote do lixo (contorno) para mandar o cartão para a Reciclagem. */
+class TrashIcon(ink: Int, density: Float) : LineIcon(1.8f * density, ink) {
+    private val px = (22 * density).toInt()
+    override fun getIntrinsicWidth() = px
+    override fun getIntrinsicHeight() = px
+    override fun draw(canvas: Canvas) {
+        val w = bounds.width().toFloat(); val x = bounds.left.toFloat(); val y = bounds.top.toFloat()
+        canvas.drawLine(x + w * 0.14f, y + w * 0.26f, x + w * 0.86f, y + w * 0.26f, paint)
+        canvas.drawLine(x + w * 0.38f, y + w * 0.26f, x + w * 0.42f, y + w * 0.12f, paint)
+        canvas.drawLine(x + w * 0.42f, y + w * 0.12f, x + w * 0.58f, y + w * 0.12f, paint)
+        canvas.drawLine(x + w * 0.58f, y + w * 0.12f, x + w * 0.62f, y + w * 0.26f, paint)
+        val p = Path().apply {
+            moveTo(x + w * 0.22f, y + w * 0.26f); lineTo(x + w * 0.28f, y + w * 0.90f)
+            lineTo(x + w * 0.72f, y + w * 0.90f); lineTo(x + w * 0.78f, y + w * 0.26f)
+        }
+        canvas.drawPath(p, paint)
+        canvas.drawLine(x + w * 0.42f, y + w * 0.40f, x + w * 0.43f, y + w * 0.76f, paint)
+        canvas.drawLine(x + w * 0.58f, y + w * 0.40f, x + w * 0.57f, y + w * 0.76f, paint)
+    }
+}
+
+/** Seta circular: recuperar da Reciclagem. */
+class RestoreIcon(ink: Int, density: Float) : LineIcon(2f * density, ink) {
+    private val px = (22 * density).toInt()
+    override fun getIntrinsicWidth() = px
+    override fun getIntrinsicHeight() = px
+    override fun draw(canvas: Canvas) {
+        val w = bounds.width().toFloat(); val cx = bounds.left + w / 2; val cy = bounds.top + w / 2; val r = w * 0.34f
+        canvas.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), 200f, 290f, false, paint)
+        val ax = cx + r * Math.cos(Math.toRadians(200.0)).toFloat(); val ay = cy + r * Math.sin(Math.toRadians(200.0)).toFloat()
+        canvas.drawLine(ax, ay, ax - w * 0.02f, ay - w * 0.20f, paint)
+        canvas.drawLine(ax, ay, ax + w * 0.19f, ay - w * 0.06f, paint)
+    }
+}
